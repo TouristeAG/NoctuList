@@ -44,8 +44,6 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -96,7 +94,6 @@ import com.eventmanager.app.data.models.GuestFormFieldLabelsCodec
 import com.eventmanager.app.data.models.GuestFormLogoShape
 import com.eventmanager.app.data.models.GuestFormOfferedAccess
 import com.eventmanager.app.data.models.GuestFormPerson
-import com.eventmanager.app.data.models.GuestFormSubmission
 import com.eventmanager.app.data.models.GuestFormSubmissionCodec
 import com.eventmanager.app.data.models.ManualTemporaryGuestEntry
 import com.eventmanager.app.data.models.VenueAccess
@@ -108,7 +105,6 @@ import com.eventmanager.app.data.models.institutionLogoShapeValue
 import com.eventmanager.app.data.models.isResponseChild
 import com.eventmanager.app.data.models.offeredAccessIdSet
 import com.eventmanager.app.data.models.offeredAccesses
-import com.eventmanager.app.data.models.toManualEntries
 import com.eventmanager.app.data.sync.InstitutionLogoStore
 import com.eventmanager.app.resources.Res
 import com.eventmanager.app.data.models.GuestFormRequestKind
@@ -123,13 +119,6 @@ import com.eventmanager.app.ui.components.admin.AdminDialog
 import com.eventmanager.app.ui.components.admin.AdminButtonKind
 import com.eventmanager.app.ui.components.admin.AdminFieldShape
 import com.eventmanager.app.ui.components.admin.adminTextFieldColors
-import com.eventmanager.app.ui.components.admin.AdminChoiceTile
-import com.eventmanager.app.ui.components.admin.AdminTone
-import com.eventmanager.app.ui.components.admin.adminEntrance
-import androidx.compose.material.icons.outlined.Delete
-
-/** Amber used for spent temporary-guest entries and pending form reviews. */
-val GuestFormPendingAmber = Color(0xFF8D6E00)
 
 internal data class GuestFormAttentionPalette(
     val accent: Color,

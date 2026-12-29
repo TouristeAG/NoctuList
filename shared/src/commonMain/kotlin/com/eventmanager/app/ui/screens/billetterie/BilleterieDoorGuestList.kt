@@ -71,7 +71,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.eventmanager.app.data.models.BenefitCalculator
 import com.eventmanager.app.data.models.EntryKind
 import com.eventmanager.app.data.models.EntryVia
@@ -111,9 +110,6 @@ import com.eventmanager.app.ui.utils.generateVenueFilterOptions
 import com.eventmanager.app.ui.utils.rememberGuestListEffectiveToday
 import com.eventmanager.app.ui.viewmodel.EventManagerViewModel
 import org.jetbrains.compose.resources.stringResource
-import java.time.Instant
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 /**
  * Who a fiche is about: a guest-list row, a volunteer, or both (a volunteer's list entry).
@@ -1286,7 +1282,3 @@ private fun FicheBox(modifier: Modifier = Modifier, content: @Composable ColumnS
     )
 }
 
-private fun ficheDate(millis: Long): String =
-    Instant.ofEpochMilli(millis).atZone(GuestListDefaultZoneId).toLocalDate()
-        .format(DateTimeFormatter.ofPattern("EEE d MMMM", Locale.getDefault()))
-        .replaceFirstChar { it.uppercase() }

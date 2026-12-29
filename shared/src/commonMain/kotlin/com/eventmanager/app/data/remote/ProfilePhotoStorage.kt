@@ -238,13 +238,3 @@ interface ProfilePhotoStorageGateway {
     suspend fun uploadJpegToPath(path: String, jpegBytes: ByteArray): Boolean = false
 }
 
-class NoOpProfilePhotoStorageGateway : ProfilePhotoStorageGateway {
-    override suspend fun uploadJpeg(
-        orgId: String,
-        kind: ProfilePhotoKind,
-        entityId: String,
-        jpegBytes: ByteArray,
-    ): ProfilePhotoUploadResult? = null
-
-    override suspend fun delete(path: String): Boolean = false
-}

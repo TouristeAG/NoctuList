@@ -1120,9 +1120,6 @@ class DesktopPcscCardReader {
         return Pn532TransmitOutcome(null, channelAttempted, escapeAttempted, escapeOk)
     }
 
-    private fun transmitPn532InListPassiveTarget(card: Card): ByteArray? =
-        transmitPn532InListPassiveTargetDetailed(card).payload
-
     private fun parseUidFromPn532InListPassiveTarget(raw: ByteArray): String? {
         val data = raw
         val start = data.indices.firstOrNull { (data[it].toInt() and 0xFF) == 0xD5 } ?: return null

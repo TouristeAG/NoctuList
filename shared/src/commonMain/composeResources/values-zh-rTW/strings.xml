@@ -5,9 +5,7 @@
     
     <!-- Settings Screen -->
     <string name="settings_title">設定與配置</string>
-    <string name="settings_subtitle">配置 Google Sheets 同步和應用程式設定</string>
     <string name="settings_logout">登出</string>
-    <string name="settings_logout_description">返回歡迎畫面。再次使用管理功能前須重新以管理員身分驗證。</string>
 
     <!-- Google Sheets Configuration -->
     <string name="view_setup_instructions">查看設定說明</string>
@@ -17,31 +15,15 @@
     <string name="volunteer_sheet_label">志工工作表</string>
     <string name="shifts_sheet_label">班次工作表</string>
     <string name="volunteer_guest_list_sheet_label">志工賓客名單工作表</string>
-    <string name="volunteer_guest_sheet_banner_title">請勿編輯 — 志工禮遇賓客名單（唯讀）</string>
-    <string name="volunteer_guest_sheet_banner_l2">請勿修改此工作表。</string>
-    <string name="volunteer_guest_sheet_banner_l3">在此處的變更將不會被應用程式儲存。</string>
-    <string name="volunteer_guest_sheet_banner_l4">此分頁僅列出目前在應用程式中享有賓客名單禮遇的志工。</string>
-    <string name="volunteer_guest_sheet_banner_l5">此內容由應用程式重新整理；若不使用應用程式，此頁面將不再為最新。</string>
-    <string name="volunteer_guest_sheet_last_updated">最後更新：%1$s</string>
-    <string name="sheet_epoch_calc_title_ms_to_date">時間戳（毫秒）→ 日期/時間</string>
-    <string name="sheet_epoch_calc_title_date_to_ms">日期/時間 → 時間戳（毫秒）</string>
-    <string name="sheet_epoch_calc_hint_ms">輸入毫秒（例 1776711088094）</string>
-    <string name="sheet_epoch_calc_hint_datetime">選擇或輸入日期/時間</string>
     <string name="temp_guest_list_sheet_label">臨時賓客名單工作表</string>
     <string name="settings_sheet_label">設定工作表</string>
     <string name="shift_types_sheet_label">班次類型工作表</string>
     <string name="venues_sheet_label">場地工作表</string>
     <string name="sales_items_sheet_label">銷售項目工作表</string>
-    <string name="admin_label">管理員</string>
-    <string name="admin_yes">是</string>
-    <string name="admin_no">否</string>
-    <string name="test_connection">測試連接</string>
     
     <!-- Service Account Configuration -->
     <string name="service_account_key_found">已找到服務帳號金鑰</string>
     <string name="service_account_key_required">需要服務帳號金鑰</string>
-    <string name="email_label">電子郵件：%1$s</string>
-    <string name="project_label">專案：%1$s</string>
     <string name="email_colon">電子郵件：%1$s</string>
     <string name="project_colon">專案：%1$s</string>
     <string name="upload_key_description">上傳您的 Google 服務帳號 JSON 金鑰檔案</string>
@@ -53,23 +35,14 @@
     <string name="test_sync_status">測試同步狀態</string>
     <string name="sync_status_dialog_title">同步狀態</string>
     <string name="sync_status_configured">Google Sheets 已配置並準備同步</string>
-    <string name="sync_status_not_configured">Google Sheets 未配置。請檢查您的設定。</string>
-    <string name="sync_status_error">測試同步狀態時發生錯誤：%1$s</string>
     <string name="manual_sync_now">立即手動同步</string>
     <string name="view_active_volunteers">查看活躍志工</string>
     <string name="cleanup_inactive_volunteers">清理非活躍志工</string>
-    <string name="cleanup_choose_duration">選擇志工需保持非活躍多久才會被刪除：</string>
     <string name="cleanup_inactive_for">非活躍時間：</string>
     <string name="cleanup_years_value">%1$d 年</string>
-    <string name="cleanup_hide_preview">隱藏預覽</string>
-    <string name="cleanup_preview_to_delete">預覽將刪除的志工（%1$d）</string>
-    <string name="cleanup_volunteers_to_be_deleted">將被刪除的志工：</string>
     <string name="cleanup_no_volunteers_found">找不到非活躍達 %1$d 年或以上的志工。</string>
     
     <!-- Advanced Settings -->
-    <string name="advanced_settings_title">進階設定</string>
-    <string name="show_advanced_settings">顯示進階設定</string>
-    <string name="hide_advanced_settings">隱藏進階設定</string>
     <string name="debug_mode_title">除錯模式</string>
     <string name="debug_mode_description">啟用詳細記錄以進行故障排除</string>
     <string name="debug_logs_title">除錯日誌</string>
@@ -126,8 +99,6 @@
     <string name="uninstall_data_confirm_message">這會永久刪除 NoctuList 在此裝置上寫入的所有檔案（資料庫、設定、驗證權杖與憑證），然後結束應用程式。應用程式本身不會被解除安裝。此操作無法復原。</string>
     <string name="uninstall_data_confirm_button">全部刪除並結束</string>
     <string name="uninstall_data_in_progress">正在移除資料…</string>
-    <string name="check_for_updates">檢查更新</string>
-    <string name="update_available_title">有可用更新：%1$s</string>
     <string name="update_required_message">需要更新版本的應用程式才能繼續。請更新至最新版本。</string>
     <string name="update_available_message">有可用的新版本應用程式。您想立即更新嗎？</string>
     <string name="update_now">立即更新</string>
@@ -152,13 +123,6 @@
     <string name="install_update">安裝更新</string>
     <string name="download_error_title">下載失敗</string>
     <string name="download_error_message">無法下載更新：%1$s</string>
-    <string name="change_update_sources">變更更新來源</string>
-    <string name="update_sources_title">更新來源</string>
-    <string name="update_sources_warning">GitHub URL 必須指向有效的 version.json 檔案，更新檢查才能正常運作。除非您清楚自己在做什麼，否則請勿修改這些設定。</string>
-    <string name="update_sources_github_label">GitHub 清單 URL</string>
-    <string name="update_sources_store_label">應用程式商店 URL（備用）</string>
-    <string name="update_sources_reset">重設為預設值</string>
-    <string name="update_sources_custom_url">自訂 URL</string>
 
     <!-- Language Settings -->
     <string name="language_title">語言</string>
@@ -188,14 +152,9 @@
     <string name="color_theme_neutral_purple">紫色</string>
     <string name="color_theme_rich_brown">棕色</string>
     <string name="color_theme_sunset_mist">霧色</string>
-    <string name="color_theme_feminist_violet">紫羅蘭</string>
     <string name="color_theme_custom">自訂</string>
     <string name="color_theme_customize">自訂主題顏色</string>    
     <!-- Restart Dialog -->
-    <string name="restart_required_title">需要重新啟動</string>
-    <string name="restart_required_message">顏色主題已變更。請重新啟動應用程式以查看新主題。</string>
-    <string name="restart_now">立即重新啟動</string>
-    <string name="restart_later">稍後</string>
     
     <!-- UI Size Settings -->
     <string name="resolution_scale_title">解析度縮放</string>
@@ -224,32 +183,19 @@
     <string name="scroll_behavior_sticky_filters_description">篩選欄到達頁面頂部後會固定在頂部，而標題和新增按鈕會隨頁面捲動。</string>
 
     <!-- Shift Type Management -->
-    <string name="shift_type_management_title">班次類型管理</string>
     <string name="shift_type_management_description">配置班次類型及其等級資格</string>
-    <string name="manage_shift_types">管理班次類型</string>
     <string name="shift_types_title">班次類型</string>
     <string name="add_shift_type">新增班次類型</string>
     <string name="search_shift_types_placeholder">搜尋班次類型⋯</string>
     <string name="filter_shift_types">班次類型</string>
     <string name="filter_orion_types">{orion|Orion} 類型</string>
-    <string name="shift_types_count">%1$d / %2$d 班次類型</string>
     <string name="shift_job">班次工作</string>
     <string name="orion_job">{orion|Orion} 工作</string>
     <string name="requires_time">需要時間</string>
     <string name="stellar_benefits">{stellar|優秀}福利</string>
     <string name="manual_rewards">手動獎勵</string>
-    <string name="manual_rewards_details">手動獎勵詳情</string>
-    <string name="days_n">%1$d 天</string>
-    <string name="free_drinks_n">%1$d 杯免費飲料</string>
-    <string name="bar_discount_n">%1$d% 折扣</string>
-    <string name="manual_discount_n">%1$d% 折扣</string>
-    <string name="invites_n">%1$d 個邀請</string>
-    <string name="no_rewards_configured">未配置獎勵</string>
     <!-- Shift Type Dialog -->
-    <string name="add_shift_type_title_compact">新增輪班類型</string>
     <string name="add_shift_type_title_full">新增輪班類型</string>
-    <string name="edit_shift_type_title_compact">編輯輪班類型</string>
-    <string name="edit_shift_type_title_full">編輯輪班類型設定</string>
     <string name="shift_type_name_label">輪班類型名稱</string>
     <string name="shift_type_name_placeholder">例如：吧台人員</string>
     <string name="description_label">描述</string>
@@ -263,29 +209,22 @@
     <string name="orion_job_label">{orion|Orion} 工作（委員會 / 統籌）</string>
     <string name="requires_shift_time_label">詢問此人是否可以享受當晚活動</string>
     <string name="duration_days_label">有效天數</string>
-    <string name="free_drinks_label">免費飲品</string>
     <string name="manual_account_credit_label">帳戶抵用 (CHF)</string>
     <string name="manual_account_credit_helper">在班次當天記入完成該班次的志工帳戶。</string>
-    <string name="manual_account_credit_summary">帳戶 %1$s CHF</string>
     <string name="bar_discount_percent_label">折扣（%）</string>
     <string name="manual_discount_percent_label">折扣 (%)</string>
     <string name="free_entry_label">免費入場</string>
-    <string name="number_of_invites_label">邀請人數</string>
     <string name="duration_invites_label">有效期內的同行賓客</string>
     <string name="duration_invites_helper">志工可額外帶入的人數，從班次當天起、持續上方填寫的天數。在驗票處可見。</string>
     <string name="future_single_use_entries_label">未來活動入場（一次性）</string>
     <string name="future_entry_invites_label">每次未來入場的邀請人數（朋友）</string>
     <string name="future_entry_invites_helper">此數值會用於未來一次性入場顯示的「+n inv.」。</string>
-    <string name="future_single_use_entries_with_invites_summary">未來一次性入場：%1$d（+%2$d inv.）</string>
-    <string name="future_event_entries_remaining_n">🎟️ %1$d 次未來活動入場（一次性）</string>
     <string name="future_entry_remaining_with_invites">🎟️ 剩餘 %1$d 次入場 (%2$s)</string>
     <string name="future_entries_remaining_with_invites">🎟️ 剩餘 %1$d 次入場 (%2$s)</string>
     <string name="future_entry_solo">🎟️ 剩餘 %1$d 次入場（單人）</string>
     <string name="future_entries_solo">🎟️ 剩餘 %1$d 次入場（單人）</string>
     <string name="other_notes_label">其他備註</string>
     <string name="other_notes_placeholder">其他附加說明…</string>
-    <string name="update_shift_type">更新輪班類型</string>
-    <string name="stellar_benefits_info_title">福利速查</string>
     <string name="benefits_help_dialog_title">福利速查</string>
     <string name="benefits_help_dialog_subtitle">Collectif Nocturne · 2026-27</string>
     <string name="benefits_help_intro">照實際班次選。{stellar|恆星}模式自動算；手動模式自己填。</string>
@@ -333,38 +272,25 @@
     <string name="nova_type_graphic_designer_association">平面設計（協會）</string>
 
     <!-- Venue Management -->
-    <string name="venue_management_title">場地管理</string>
     <string name="venue_management_description">配置場地及其設定</string>
-    <string name="manage_venues">管理場地</string>
-    <string name="sales_items_management_title">銷售項目管理</string>
     <string name="sales_items_management_description">配置銷售項目及其設定</string>
-    <string name="manage_sales_items">管理銷售項目</string>
     <string name="sales_items_title">銷售項目</string>
     <string name="add_sales_item">新增銷售項目</string>
-    <string name="edit_sales_item">編輯銷售項目</string>
-    <string name="sales_update_item">更新銷售項目</string>
     <string name="search_sales_items_placeholder">搜尋銷售項目...</string>
-    <string name="sales_items_count">銷售項目：%1$d/%2$d</string>
     <string name="sales_price_label">價格（CHF）</string>
     <string name="sales_discount_label">適用折扣</string>
     <string name="sales_required_rank_label">最低需求等級</string>
     <string name="sales_rank_none_required">無需等級</string>
-    <string name="sales_item_summary_line">CHF %1$.2f • 折扣：%2$s • 最低等級：%3$s</string>
     <string name="venues_title">場地</string>
     <string name="add_venue">新增場地</string>
     <string name="search_venues_placeholder">搜尋場地⋯</string>
-    <string name="venues_count">%1$d / %2$d 場地</string>
     <string name="venue_name">場地名稱</string>
     <string name="venue_description">描述</string>
     <string name="venue_active">活躍</string>
-    <string name="venue_inactive">非活躍</string>
-    <string name="update_venue">更新場地</string>
     <string name="venue_name_placeholder">例如：Groove</string>
     <string name="venue_description_placeholder">選填描述</string>
     <string name="add_new_venue">新增場地</string>
-    <string name="edit_venue_configuration">編輯場地配置</string>
     <string name="venue_all">全部</string>
-    <string name="venue_both">全部</string>
 
     <!-- Temporary Guest List -->
     <string name="temp_guest_artist_label">名稱（藝人、機構、朋友…）</string>
@@ -373,8 +299,6 @@
     <string name="temp_guest_chip_label">臨時</string>
     <string name="temp_guest_timeline_button">今天 · 未來 · 歷史</string>
     <string name="temp_guest_timeline_title">今天 · 未來 · 歷史</string>
-    <string name="temp_guest_tab_temp">臨時</string>
-    <string name="temp_guest_tab_volunteer">志工</string>
     <string name="temp_guest_none_volunteers">此篩選下沒有志工。</string>
     <string name="temp_guest_subsection_volunteers">志工</string>
     <string name="temp_guest_none_remaining">今天名單上的人都已入場。</string>
@@ -384,7 +308,6 @@
     <string name="temp_guest_tab_history">歷史</string>
     <string name="temp_guest_tab_future">未來</string>
     <string name="temp_guest_tab_tonight">今天</string>
-    <string name="temp_guest_range_label">範圍</string>
     <string name="temp_guest_range_three_days">前後 3 天</string>
     <string name="temp_guest_range_three_days_short">±3天</string>
     <string name="temp_guest_range_one_week">1 週</string>
@@ -406,7 +329,6 @@
     
     <!-- App Information -->
     <string name="app_info_title">應用程式資訊</string>
-    <string name="app_version">NoctuList 2.1.4</string>
     <string name="app_designed_for">專為 Collectif Nocturne 場地設計</string>
     <string name="app_developed_full">為 Collectif Nocturne 開發，開發者：Leonardo Mondada</string>
     <string name="last_sync">上次更新：%1$s</string>
@@ -439,17 +361,11 @@
     <string name="step_9_description">在上方的設定中輸入試算表 ID 和工作表名稱。</string>
     
     <!-- Test Connection Dialog -->
-    <string name="test_google_sheets_connection">測試 Google Sheets 連接</string>
-    <string name="testing_connection">正在測試連接⋯</string>
-    <string name="test_connection_description">這將使用目前設定測試與 Google Sheets 的連接。</string>
     <string name="test">測試</string>
     <string name="close">關閉</string>
     
     <!-- Active Volunteers Dialog -->
     <string name="volunteer_activity_status">志工活動狀態</string>
-    <string name="active_volunteers_count">活躍志工：%1$d</string>
-    <string name="inactive_volunteers_count">非活躍志工：%1$d</string>
-    <string name="inactive_volunteers_label">非活躍志工：</string>
     <string name="active">活躍</string>
     <string name="inactive">非活躍</string>
     
@@ -462,12 +378,7 @@
     <!-- Delete Volunteer Dialog -->
     <string name="delete_volunteer_title">刪除志工</string>
     <string name="delete_volunteer_confirm">您確定要刪除 %1$s 嗎？</string>
-    <string name="delete_volunteer_shift_count_one">此志工有 %1$d 個班次記錄。</string>
-    <string name="delete_volunteer_shift_count_other">此志工有 %1$d 個班次記錄。</string>
-    <string name="delete_volunteer_also_delete_shifts_one">同時刪除該 %1$d 個班次</string>
     <string name="delete_volunteer_also_delete_shifts_other">同時刪除全部 %1$d 個班次</string>
-    <string name="delete_volunteer_warning">⚠️ 警告：此操作無法復原！</string>
-    <string name="delete_volunteer_graph_warning">注意：暫停志工將影響首頁統計圖表。刪除其班次將對圖表準確性產生更大影響。</string>
     
     <!-- Upload Status Messages -->
     <string name="validating_file">正在驗證檔案⋯</string>
@@ -475,7 +386,6 @@
     <string name="file_uploaded_successfully">檔案上傳成功！</string>
     <string name="upload_failed">上傳失敗：%1$s</string>
     <string name="validation_failed">驗證失敗：%1$s</string>
-    <string name="key_file_found">已找到金鑰檔案</string>
     <string name="unknown">未知</string>
     
     <!-- Common Actions -->
@@ -499,39 +409,15 @@
     
     <!-- Dashboard -->
     <string name="dashboard_title">儀表板</string>
-    <string name="dashboard_subtitle_phone">活動管理概覽</string>
-    <string name="dashboard_subtitle_tablet">您的活動管理系統概覽</string>
     <string name="active_volunteers">活躍志工</string>
-    <string name="jobs_this_month">本月工作</string>
     <string name="venues">場地</string>
-    <string name="volunteers_total">總志工數</string>
-    <string name="plus_one_invites">+1 邀請</string>
-    <string name="total_people">總名單</string>
-    <string name="shifts_past_month">過去一個月的班次</string>
-    <string name="inactive_volunteers">非活躍志工</string>
     <string name="free_drinks_today">今日免費飲料</string>
-    <string name="recent_activity">最近活動</string>
-    <string name="recent_guests">最近賓客</string>
-    <string name="recent_volunteers">最近志工</string>
-    <string name="recent_shifts">最近班次</string>
-    <string name="latest_guest_phone">賓客：%1$s</string>
-    <string name="latest_guest_tablet">最新賓客：%1$s</string>
-    <string name="latest_volunteer_phone">志工：%1$s</string>
-    <string name="latest_volunteer_tablet">最新志工：%1$s</string>
-    <string name="latest_job_phone">工作：%1$s</string>
-    <string name="latest_job_tablet">最新工作：%1$s</string>
     
     <!-- Stats and Graphs -->
     <string name="stats_and_graphs">統計與趨勢</string>
     
     <!-- Sync Status -->
     <string name="syncing">正在同步⋯</string>
-    <string name="last_update_just_now">剛剛</string>
-    <string name="last_update_never_brief">—</string>
-    <string name="last_update_seconds_ago">%1$d 秒前</string>
-    <string name="last_update_min_sec_ago">%1$d 分 %2$d 秒前</string>
-    <string name="last_update_hour_min_ago">%1$d 小時 %2$d 分前</string>
-    <string name="last_update_days_ago">%1$d 天前</string>
     <string name="last_update_line">更新 · %1$s</string>
     <string name="last_update_none_line">更新 · —</string>
     <string name="firebase_pill_live">已同步</string>
@@ -542,16 +428,8 @@
     <string name="firebase_pill_offline">離線</string>
     <string name="firebase_pill_not_setup">未連線</string>
     <string name="firebase_pill_refresh_cd">立即同步</string>
-    <string name="sync_pill_minutes_ago">%1$d 分鐘前</string>
-    <string name="sync_pill_hours_ago">%1$d 小時前</string>
-    <string name="sync_pill_hours_minutes_ago">%1$d 小時 %2$d 分鐘前</string>
-    <string name="sync_pill_days_ago">%1$d 天前</string>
-    <string name="sync_pill_days_hours_ago">%1$d 天 %2$d 小時前</string>
-    <string name="sync_pill_days_minutes_ago">%1$d 天 %2$d 分鐘前</string>
-    <string name="sync_pill_days_hours_minutes_ago">%1$d 天 %2$d 小時 %3$d 分鐘前</string>
     
     <!-- Welcome Screen -->
-    <string name="start_admin">開始管理</string>
     <string name="admin_mode">管理員</string>
     <string name="ticket_check_mode">票務</string>
     <string name="startup_splash_opening">正在開啟 NoctuList…</string>
@@ -562,12 +440,9 @@
     <string name="welcome_pos_hint">使用內部點數收款</string>
     <string name="welcome_cloakroom_hint">管理寄物處卡片</string>
     <string name="welcome_admin_sync_ready">管理員存取已就緒</string>
-    <string name="welcome_background_sync_content_description">正在與 Google 試算表同步以驗證管理員權限</string>
 
     <!-- Admin Auth Screen -->
     <string name="admin_auth_title">管理員認證</string>
-    <string name="admin_auth_description">掃描您的識別證或 QR 碼以驗證管理員權限</string>
-    <string name="admin_auth_syncing">正在從 Google Sheets 載入資料…</string>
     <string name="admin_auth_syncing_title">正在準備管理員存取</string>
     <string name="admin_auth_syncing_subtitle">正在與 Google Sheets 同步，以便準確驗證您的徽章或 QR 碼。</string>
     <string name="admin_auth_sync_wait_hint">請勿掃描 — 同步完成後即可進行驗證</string>
@@ -575,14 +450,11 @@
     <string name="admin_auth_sync_step_download">下載最新的賓客和志工資料</string>
     <string name="admin_auth_sync_step_verify">重新整理管理員設定檔</string>
     <string name="admin_precheck_sync_loading">正在準備管理員存取：檢查試算表並同步…</string>
-    <string name="admin_precheck_sync_failed_title">無法完成管理員存取準備</string>
-    <string name="admin_precheck_sync_failed_message">無法修復或同步試算表。請檢查連線與試算表設定後再試一次。</string>
     <string name="admin_precheck_sync_retry">重試</string>
     <string name="admin_auth_incomplete_roster_title">成員名單仍在載入</string>
     <string name="admin_auth_incomplete_roster_message">已找到成員，但尚未看到任何管理員。這通常表示同步尚未完成。建立新管理員之前，請重新同步。</string>
     <string name="admin_auth_ready">將您的 NFC 識別證靠近裝置或掃描 QR 碼</string>
     <string name="admin_auth_scan_qr">掃描 QR 碼</string>
-    <string name="admin_auth_or">或</string>
     <string name="admin_auth_granted">歡迎，%1$s！管理員存取已授權</string>
     <string name="admin_auth_denied">%1$s 沒有管理員權限</string>
     <string name="admin_auth_not_found">未找到匹配的個人資料</string>
@@ -590,17 +462,6 @@
 
     <!-- 票務 -->
     <string name="ticket_check_title">票務</string>
-    <string name="ticket_check_coming_soon">此功能即將推出</string>
-    <string name="ticket_check_description">在入口快速開啟賓客名單與掃描。</string>
-    <string name="billeterie_stat_permanent_guests">常駐賓客</string>
-    <string name="billeterie_stat_temporary_guests_today">臨時賓客</string>
-    <string name="billeterie_stat_volunteers_on_list">名單上的志工</string>
-    <string name="billeterie_stat_total_without_invites">名單人數（不含+1）</string>
-    <string name="billeterie_desktop_back">首頁</string>
-    <string name="billeterie_desktop_actions_label">快速操作</string>
-    <string name="billeterie_desktop_overview_label">今天概況</string>
-    <string name="billeterie_desktop_guest_list_hint">瀏覽、搜尋及管理入場名單</string>
-    <string name="billeterie_desktop_scanner_hint">在入口驗證門票與福利</string>
     <string name="billeterie_button_guest_list">賓客名單</string>
     <string name="billeterie_button_scanner">掃描</string>
 
@@ -616,8 +477,6 @@
     <string name="setup_phase_personalize">個人化</string>
     <string name="setup_phase_connect">連接</string>
     <string name="setup_phase_finish">完成</string>
-    <string name="setup_google_sheets_title">連接 Google 試算表</string>
-    <string name="setup_google_sheets_description">關聯您的試算表並上傳服務帳戶金鑰，以便 NoctuList 同步活動資料。</string>
     <string name="setup_sheets_defaults_hint">預設工作表名稱適用於大多數活動。僅當您的試算表使用不同分頁名稱時才需展開下方選項。</string>
     <string name="setup_sheets_customize">自訂工作表名稱</string>
     <string name="setup_start_sync">開始同步</string>
@@ -632,17 +491,12 @@
     <string name="setup_layout_size_description">調整介面顯示大小 — 您隨時可在設定中微調。</string>
     <string name="setup_layout_nvidia_hint">在 NVIDIA 平板電腦上，107% 通常較適合此螢幕。</string>
     <string name="setup_layout_use_recommended">使用 107%</string>
-    <string name="setup_spreadsheet_title">Google 試算表 ID</string>
-    <string name="setup_spreadsheet_description">輸入 Google 試算表的 ID 以同步您的活動資料</string>
     <string name="setup_spreadsheet_hint">在 Google Sheets 網址中找到 ID：\nhttps://docs.google.com/spreadsheets/d/SPREADSHEET_ID/edit</string>
-    <string name="setup_json_key_title">服務帳號金鑰</string>
     <string name="setup_json_key_description">上傳 Google 服務帳號的 JSON 金鑰檔案以啟用同步功能</string>
     <string name="setup_sheets_title">工作表名稱</string>
-    <string name="setup_sheets_description">設定 Google 試算表中每個工作表的名稱 — 預設值已填入</string>
     <string name="setup_wizard_first_sync_title">首次同步</string>
     <string name="setup_wizard_first_sync_message">正在下載活動資料…</string>
     <string name="setup_wizard_first_sync_error_title">首次同步失敗</string>
-    <string name="setup_wizard_first_sync_error_generic">無法同步。請檢查網路與已填寫的資訊後再試一次。</string>
     <string name="setup_overview_1_title">個人化</string>
     <string name="setup_overview_1_body">語言、主題與版面</string>
     <string name="setup_overview_2_title">連接</string>
@@ -679,16 +533,11 @@
     
     <!-- Volunteer Screen -->
     <string name="volunteers_title">志工</string>
-    <string name="volunteer_manager">志工管理</string>
     <string name="add_volunteer">新增志工</string>
-    <string name="add_new_volunteer">新增志工</string>
     <string name="refresh">重新整理</string>
-    <string name="search_volunteers_placeholder">按姓名或電子郵件搜尋志工⋯</string>
     <string name="filter_all">全部</string>
     <string name="filter_active">活躍</string>
     <string name="filter_inactive">非活躍</string>
-    <string name="active_status">活躍</string>
-    <string name="inactive_status">非活躍</string>
     <string name="view_details">查看詳情</string>
     <string name="full_name">名字</string>
     <string name="last_name_abbreviation">姓氏</string>
@@ -705,19 +554,13 @@
     <string name="gender_non_binary">非二元性別</string>
     <string name="gender_other">其他</string>
     <string name="gender_prefer_not_to_disclose">不願透露</string>
-    <string name="update_volunteer">更新志工</string>
     <string name="edit_volunteer">編輯志工</string>
-    <string name="edit_volunteer_details">編輯志工詳情</string>
     
     <!-- Guest List Screen -->
     <string name="guest_list_title">賓客名單</string>
     <string name="guest_list_management">賓客名單管理</string>
     <string name="guest_list_description">管理所有已設定場地的賓客</string>
-    <string name="venue_groove">Groove</string>
-    <string name="venue_le_terreau">Le Terreau</string>
     <string name="add_guest">新增賓客</string>
-    <string name="add_new_guest">新增賓客</string>
-    <string name="add_guest_tab_permanent">常駐</string>
     <string name="add_guest_tab_temporary">臨時</string>
     <string name="ge_tab_permanent">常駐</string>
     <string name="ge_tab_temporary">臨時名單</string>
@@ -747,13 +590,6 @@
     <string name="ve_email_invalid">此電子郵件地址無效。</string>
     <string name="ve_date_invalid">日期格式為 dd.mm.yyyy</string>
     <string name="ve_gender_optional">性別（選填）</string>
-    <string name="add_guest_add_another_name">新增另一位賓客姓名</string>
-    <string name="add_guest_additional_name_label">賓客姓名（%1$d）</string>
-    <string name="last_synced">上次更新：</string>
-    <string name="just_now">剛剛</string>
-    <string name="minutes_ago">%1$d 分鐘前</string>
-    <string name="hours_ago">%1$d 小時前</string>
-    <string name="days_ago">%1$d 天前</string>
     <string name="search_guests_placeholder">按姓名、郵箱或電話搜尋⋯</string>
     <string name="filter_volunteer_benefits">志工福利</string>
     <string name="filter_permanent_guests">常駐賓客</string>
@@ -767,9 +603,6 @@
     <string name="view_benefits">查看福利</string>
     <string name="delete_guest">刪除賓客</string>
     <string name="edit_guest">編輯賓客</string>
-    <string name="edit_guest_details">編輯賓客詳情</string>
-    <string name="update_guest">更新賓客</string>
-    <string name="guest_information">賓客資訊</string>
     <string name="guest_name">賓客姓名</string>
     <string name="guest_email">電子郵件</string>
     <string name="guest_email_placeholder">email@example.com</string>
@@ -785,36 +618,22 @@
     <string name="benefits_upcoming_none">暫無新的福利</string>
     <string name="benefits_future_entries_one">1 次未來入場</string>
     <string name="benefits_future_entries_many">%1$d 次未來入場</string>
-    <string name="volunteer_benefits_overview">志工福利概覽</string>
-    <string name="benefits_description">查看志工福利的工作人員參考</string>
-    <string name="search_volunteers_benefits_placeholder">按姓名或電子郵件搜尋志工⋯</string>
     <string name="no_rank">無等級</string>
-    <string name="high_rank">高等級</string>
     <string name="active_benefits">活躍福利</string>
     <string name="benefits_overview_info_button">說明</string>
-    <string name="benefits_overview_totals_section">合計</string>
-    <string name="benefits_overview_ranks_section">等級</string>
-    <string name="benefits_overview_line_50_bar">50% 折扣: %1$d</string>
-    <string name="benefits_overview_line_free_entry">免票: %1$d·%2$d邀</string>
-    <string name="benefits_overview_line_extraordinary">特別: %1$d</string>
-    <string name="benefits_overview_line_future_tickets">餘票: %1$d·%2$d邀</string>
-    <string name="current_benefits">✨ 目前福利</string>
     <string name="days_left">剩餘 %1$d 天</string>
     <string name="expires_soon">即將到期</string>
     <string name="free_entry">✅ 免費入場</string>
     <string name="companions_one">+1 位同伴</string>
     <string name="companions_many">+%1$d 位同伴</string>
-    <string name="friend_invitation">👥 朋友邀請</string>
     <string name="drink_tokens">🍺 %1$d 個飲料券</string>
     <string name="bar_discount">💰 %1$d% 折扣</string>
     <string name="extraordinary_benefits">💎 特別福利</string>
     
     <!-- Shifts Screen -->
     <string name="shifts_title">班次</string>
-    <string name="shift_tracking">班次追蹤</string>
     <string name="add_shift">新增班次</string>
     <string name="add_new_shift">新增班次</string>
-    <string name="search_shifts_placeholder">按志工姓名或備註搜尋班次⋯</string>
     <string name="unknown_volunteer">未知志工</string>
     <string name="volunteer">志工</string>
     <string name="search_volunteers_shift_placeholder">搜尋志工⋯</string>
@@ -827,20 +646,15 @@
     <string name="shift_date_time">班次日期與時間</string>
     <string name="notes_optional">備註（選填）</string>
     <string name="add_job">新增工作</string>
-    <string name="edit_shift">編輯班次</string>
-    <string name="edit_shift_details">編輯班次詳情</string>
-    <string name="update_job">更新工作</string>
     
     <!-- QR Code Related -->
     <string name="qr_code">QR 碼</string>
     <string name="volunteer_qr_code">志工 QR 碼</string>
-    <string name="qr_code_anonymized_label">已匿名</string>
     <string name="edit_volunteer_button">編輯志工</string>
     <string name="delete_volunteer_button">刪除志工</string>
     <string name="camera_permission_required">需要相機權限才能掃描 QR 碼</string>
     <string name="camera_permission_title">需要相機權限</string>
     <string name="camera_permission_qr_nfc_body">需要相機權限才能掃描 QR 碼。若裝置支援，NFC 掃描會同時保持啟用。</string>
-    <string name="camera_error">相機錯誤</string>
     <string name="enter_id_manually">手動輸入 ID</string>
     <string name="add_nfc_card">新增 NFC 卡片</string>
     <string name="add_profile_photo">新增照片</string>
@@ -852,24 +666,15 @@
     <string name="profile_photo_cd">個人資料照片</string>
     <string name="profile_photo_preview_label">個人資料照片預覽</string>
     <string name="profile_photo_preview_hint">這是照片在個人資料上的顯示效果。點擊圓圈或下方按鈕選擇圖片。</string>
-    <string name="profile_photo_too_large">圖片過大（壓縮後最大 2 MB）。</string>
-    <string name="profile_photo_upload_failed">無法上傳個人資料照片。已儲存該人員且不含照片。</string>
     <string name="profile_photos_settings_body">使用 Firebase Storage，可能需要付費 Blaze 方案。保持關閉即可留在免費 Spark 方案。略過 Storage 不會阻擋應用程式的其餘功能。管理員開啟後，機構內所有裝置都會開啟。</string>
     <string name="add_nfc_card_uid_title">新增 NFC 卡片 UID</string>
-    <string name="enter_uid_manually">手動輸入 UID</string>
-    <string name="read_uid_with_phone_nfc">使用手機讀取 UID（NFC）</string>
-    <string name="read_uid_with_usb_reader">使用外接讀卡機讀取 UID（USB ACR122U 或藍牙 ACR1255U-J1）</string>
     <string name="usb_reader_not_connected">未偵測到外接 USB NFC 讀卡機。</string>
     <string name="usb_reader_waiting_card">正在等待將 NFC 卡片放到外接讀卡機（USB 或藍牙）上…</string>
     <string name="enter_nfc_uid_title">輸入 NFC UID</string>
-    <string name="uid_label">UID</string>
     <string name="scan_nfc_card_title">掃描 NFC 卡片</string>
     <string name="place_nfc_card_on_phone">請將 NFC 卡片放在手機背面。</string>
     <string name="nfc_card_detected">已偵測到卡片。</string>
-    <string name="use_this_uid">使用此 UID</string>
     <string name="nfc_uid_label">NFC UID</string>
-    <string name="nfc_uid_copied">NFC UID 已複製</string>
-    <string name="copy_nfc_uid">複製 NFC UID</string>
     <string name="back">返回</string>
     <string name="scan_qr_or_nfc_title">掃描 QR 碼或 NFC 卡片</string>
     <string name="scan_qr_or_nfc_subtitle_enabled">相機 QR 掃描與 NFC 卡片掃描皆已啟用。您可使用任一方式。</string>
@@ -883,16 +688,13 @@
     <string name="scanner_ble_reader_footer_disconnected">連線未建立 — 請喚醒讀卡機（按鍵）或等待重新連線</string>
     <string name="scanner_ble_reader_footer_connecting">喚醒後重新連線中…</string>
     <string name="scanner_ble_reader_footer_reading">讀取卡片中…</string>
-    <string name="nfc_not_supported_device">此裝置不支援 NFC 掃描。</string>
     <string name="nfc_unavailable_no_usb_hint">此裝置無 NFC，且未連接外接讀卡機（USB 或藍牙）。</string>
-    <string name="nfc_phone_unavailable_use_usb_reader">此裝置無內建 NFC。請使用下方的外接讀卡機選項（USB ACR122U 或藍牙 ACR1255U-J1）。</string>
     <string name="nfc_disabled_enable">NFC 已停用。請在手機設定中啟用 NFC 以掃描卡片。</string>
     <string name="nfc_uid_read_failed">無法讀取 NFC 卡片 UID，請再試一次。</string>
     <string name="nfc_uid_not_found">找不到符合此 NFC UID 的志工或常駐來賓：%1$s</string>
     <string name="billeterie_nfc_no_match">找不到與此卡對應的志工或常駐來賓。</string>
     <string name="nfc_reader_error">NFC 讀取器錯誤：%1$s</string>
     <string name="external_reader_bt_blocked_hint">外接讀卡器的藍牙存取遭拒。請點選下方以開啟本應用程式的 Android 設定，並允許藍牙／鄰近裝置權限。若已選擇「不要再詢問」，請在該處手動開啟。</string>
-    <string name="open_app_settings_for_reader">開啟應用程式設定</string>
     <string name="last_nfc_uid_scanned">最近掃描的 NFC UID：%1$s</string>
     <string name="invalid_qr_or_nfc_data">無效的 QR/NFC 資料。</string>
     <string name="permanent_guest_label">常駐來賓</string>
@@ -908,7 +710,6 @@
     <string name="error_processing_qr_code">處理 QR 碼時發生錯誤：%1$s</string>
     <string name="invalid_qr_code_format">無效的 QR 碼格式：%1$s</string>
     <string name="volunteer_not_found">在資料庫中找不到志工「%1$s」（ID：%2$s）。請檢查志工資料是否已從 Google Sheets 同步。</string>
-    <string name="qr_code_for_volunteer">志工 QR 碼：%1$s</string>
     <string name="qr_code_subject">志工 QR 碼 - %1$s</string>
     <string name="share_qr_code">分享 QR 碼</string>
     <string name="share">分享</string>
@@ -917,16 +718,8 @@
     
     <!-- Guest QR Code Related -->
     <string name="guest_qr_code">來賓 QR 碼</string>
-    <string name="qr_code_for_guest">來賓 QR 碼：%1$s</string>
     <string name="qr_code_subject_guest">來賓 QR 碼 - %1$s</string>
-    <string name="scan_guest_qr_code">掃描來賓 QR 碼</string>
-    <string name="invalid_guest_qr_code">無效的 QR 碼。這不是來賓 QR 碼。</string>
     <string name="guest_not_found">在資料庫中找不到來賓「%1$s」。</string>
-    <string name="enter_guest_name_manually">手動輸入來賓姓名：</string>
-    <string name="manual_guest_input">輸入來賓姓名</string>
-    <string name="find_guest">尋找來賓</string>
-    <string name="available_guests">可用來賓：</string>
-    <string name="please_enter_guest_name">請輸入有效的來賓姓名</string>
     <string name="invalid_input">無效輸入：%1$s</string>
     <string name="guest_email_input_title">輸入電子郵件地址</string>
     <string name="guest_email_input_message">此來賓在資料庫中沒有電子郵件地址。請輸入電子郵件地址以傳送 QR 碼：</string>
@@ -970,74 +763,24 @@
     <string name="email_association_name_description">當簽名與協會名稱相同時，用來簽署自動郵件。也用於 Digital Wallet Pass 品牌。</string>
     <string name="email_include_digital_wallet_pass_label">包含 Digital Wallet Pass</string>
     <string name="email_include_digital_wallet_pass_description">附加已簽名的 Digital Wallet Pass（.pkpass），設定 Pass Type ID 憑證後可用於 Apple Wallet 和 Google Pay</string>
-    <string name="email_wallet_pass_cert_title">Apple Wallet 簽章憑證</string>
-    <string name="email_wallet_pass_cert_description">Apple Wallet 需要來自 Apple Developer 的 Pass Type ID 憑證（.p12）。Google Pay 無需憑證即可使用。</string>
-    <string name="email_wallet_pass_cert_upload">上傳 Pass Type ID 憑證（.p12）</string>
-    <string name="email_wallet_pass_cert_password_label">憑證密碼</string>
-    <string name="email_wallet_pass_cert_password_hint">.p12 檔案密碼</string>
-    <string name="email_wallet_pass_cert_configured">Apple Wallet 簽章已就緒（%1$s · 團隊 %2$s）。</string>
-    <string name="email_wallet_pass_cert_missing">未設定憑證 — 通行證可用於 Google Pay，但無法在 Apple Wallet 中開啟。</string>
     <string name="email_include_logo_label">包含協會標誌</string>
     <string name="email_include_logo_description">在郵件中添加您組織的標誌</string>
     <string name="email_logo_upload">上傳標誌</string>
     <string name="email_logo_change">更改標誌</string>
     <string name="email_logo_remove">刪除標誌</string>
     <string name="email_logo_preview">標誌預覽</string>
-    <string name="email_settings_saved">郵件設定已儲存</string>
     <string name="email_reset_to_defaults">重設為預設值</string>
-    <string name="email_preview">預覽郵件</string>
     
     <!-- Gmail OAuth -->
     <string name="email_gmail_auth_title">Gmail API 身份驗證</string>
     <string name="email_gmail_auth_description">連接您的 Gmail 帳戶以透過 Gmail API 自動傳送郵件</string>
-    <string name="email_gmail_oauth_client_description">桌面版需要 Google OAuth 用戶端 JSON（桌面應用程式類型）並已啟用 Gmail API。請從 Google Cloud Console 下載，然後在登入前上傳。</string>
-    <string name="email_gmail_oauth_client_upload">上傳 OAuth 用戶端 JSON</string>
-    <string name="email_gmail_oauth_client_configured">OAuth 用戶端已設定</string>
-    <string name="email_gmail_oauth_client_missing">缺少 OAuth 用戶端 JSON — 請先上傳再使用 Google 登入</string>
     <string name="email_gmail_use_service_account">使用與 Google Sheets 相同的服務帳號</string>
-    <string name="email_gmail_use_service_account_description">使用同步設定中的服務帳號 JSON。需要啟用 Gmail API 並在 Google Workspace 中設定全域委派。</string>
-    <string name="email_gmail_service_account_sender_label">寄件者電子郵件地址</string>
-    <string name="email_gmail_service_account_sender_description">代表服務帳號傳送郵件的 Gmail 或 Google Workspace 地址。</string>
-    <string name="email_gmail_service_account_missing">缺少服務帳號金鑰 — 請先在同步設定中上傳</string>
-    <string name="email_gmail_service_account_configured">已找到服務帳號金鑰</string>
-    <string name="email_gmail_oauth_help_title">Gmail API 說明</string>
-    <string name="email_gmail_help_tab_oauth">OAuth 用戶端</string>
-    <string name="email_gmail_help_tab_service_account">服務帳號</string>
-    <string name="email_gmail_oauth_help_intro">請依下列步驟取得並設定 OAuth 用戶端 JSON，以便在桌面版透過 Gmail API 傳送郵件。</string>
-    <string name="email_gmail_oauth_step_1_title">開啟 Google Cloud Console</string>
-    <string name="email_gmail_oauth_step_1_description">前往 console.cloud.google.com，選擇您的專案（或建立新專案）。</string>
-    <string name="email_gmail_oauth_step_2_title">啟用 Gmail API</string>
-    <string name="email_gmail_oauth_step_2_description">在 API 和服務 &gt; 程式庫 中搜尋「Gmail API」並啟用。</string>
-    <string name="email_gmail_oauth_step_3_title">設定 OAuth 同意畫面</string>
-    <string name="email_gmail_oauth_step_3_description">在 API 和服務 &gt; OAuth 同意畫面 中填寫必填欄位。若應用程式處於測試模式，請將您的 Gmail 地址新增為測試使用者。</string>
-    <string name="email_gmail_oauth_step_4_title">建立桌面 OAuth 用戶端</string>
-    <string name="email_gmail_oauth_step_4_description">在 API 和服務 &gt; 憑證 中，按一下建立憑證 &gt; OAuth 用戶端 ID。選擇應用程式類型：桌面應用程式，然後建立並下載 JSON 檔案。</string>
-    <string name="email_gmail_oauth_step_5_title">上傳 JSON 檔案</string>
-    <string name="email_gmail_oauth_step_5_description">使用本設定中的「上傳 OAuth 用戶端 JSON」按鈕匯入下載的檔案。</string>
-    <string name="email_gmail_oauth_step_6_title">使用 Google 登入</string>
-    <string name="email_gmail_oauth_step_6_description">按一下「使用 Google 登入」。瀏覽器將開啟以授權 NoctuList。核准後，應用程式會自動取得存取權（本機連接埠 8888、8765 或 9090）。</string>
-    <string name="email_gmail_service_account_help_intro">啟用「使用與 Google Sheets 相同的服務帳號」後，請輸入實際用於傳送郵件的電子郵件地址。服務帳號透過 Google Workspace 全域委派代表該信箱傳送。</string>
-    <string name="email_gmail_service_account_help_sender_title">應填寫什麼</string>
-    <string name="email_gmail_service_account_help_sender_body">可見的寄件地址——您網域下的 Gmail 或 Google Workspace 信箱，例如 contact@your-association.org 或 no-reply@your-domain.org。</string>
-    <string name="email_gmail_service_account_help_not_title">不要填寫</string>
-    <string name="email_gmail_service_account_help_not_body">同步設定中顯示的服務帳號電子郵件（以 .iam.gserviceaccount.com 結尾）。該地址僅用於 API 驗證，不能用於傳送。</string>
-    <string name="email_gmail_service_account_help_requirements_title">必要條件</string>
-    <string name="email_gmail_service_account_help_requirements_body">此模式僅適用於 Google Workspace（單獨的 personal @gmail.com 不可用）。須在同一個 Google Cloud 專案中啟用 Gmail API，並設定全域委派。</string>
-    <string name="email_gmail_service_account_help_step_1_title">啟用 Gmail API</string>
-    <string name="email_gmail_service_account_help_step_1_description">在 Google Cloud Console 中，於與服務帳號相同的專案中啟用 Gmail API。</string>
-    <string name="email_gmail_service_account_help_step_2_title">設定全域委派</string>
-    <string name="email_gmail_service_account_help_step_2_description">在 Google Workspace 管理控制台：安全性 &gt; API 控制 &gt; 全域委派。新增服務帳號 Client ID，scope 為 https://www.googleapis.com/auth/gmail.send</string>
-    <string name="email_gmail_service_account_help_step_3_title">填寫寄件者地址</string>
-    <string name="email_gmail_service_account_help_step_3_description">在郵件設定中啟用服務帳號開關，輸入應傳送郵件的 Workspace 地址，然後按一下「使用 Google 登入」進行驗證。</string>
-    <string name="email_gmail_service_account_help_no_workspace">沒有 Google Workspace？請關閉服務帳號開關，改用 OAuth 用戶端分頁。</string>
-    <string name="invalid_gmail_oauth_client_json">Gmail OAuth 用戶端 JSON 無效。請使用 Google Cloud Console 的桌面 OAuth 用戶端檔案。</string>
     <string name="email_gmail_sign_in">使用 Google 登入</string>
     <string name="email_gmail_sign_out">登出</string>
     <string name="email_gmail_signed_in_as">已登入為：%1$s</string>
     <string name="email_gmail_not_signed_in">未登入</string>
     <string name="email_gmail_auth_success">Gmail 身份驗證成功</string>
     <string name="email_gmail_auth_error">Gmail 身份驗證失敗：%1$s</string>
-    <string name="email_gmail_auth_revoked">Gmail 存取權限已撤銷</string>
     
     <!-- Email Send Dialog -->
     <string name="email_confirm_send_title">透過郵件傳送 QR 碼</string>
@@ -1054,14 +797,11 @@
     <string name="email_no_email_title">無電子郵件地址</string>
     <string name="email_no_email_message">此志工沒有電子郵件地址。請先新增一個。</string>
     <string name="email_no_email_guest_staff_message">此賓客沒有存檔的電子郵件地址。須由管理員新增後，才能從此畫面傳送 QR 碼。</string>
-    <string name="email_send">傳送</string>
     <string name="email_sending">正在傳送…</string>
-    <string name="email_error_title">郵件錯誤</string>
     <string name="email_error_message">無法開啟郵件應用程式：%1$s</string>
     <string name="email_api_error_message">透過 Gmail API 傳送郵件失敗：%1$s</string>
     <string name="email_api_success">透過 Gmail API 成功傳送郵件</string>
     <string name="email_api_not_authenticated">Gmail API 未認證。請先在設定中登入。</string>
-    <string name="email_open_settings">設定郵件</string>
     
     <!-- Email HTML Template -->
     <string name="email_html_header">您的志工 QR 碼</string>
@@ -1071,7 +811,6 @@
     <string name="email_wallet_section_title">加入錢包</string>
     <string name="email_wallet_section_description">此電子郵件已附上您的 Digital Wallet Pass。可儲存到 Apple Wallet 或相容的 Android 錢包 App，以加快入場核驗。</string>
     <string name="email_wallet_section_compatibility">Digital Wallet Pass（.pkpass）：Apple Wallet + 相容的 Android App。</string>
-    <string name="personal_information">個人資訊</string>
     <string name="name">姓名</string>
     <string name="abbreviation">姓氏</string>
     <string name="female">女性</string>
@@ -1083,20 +822,14 @@
     <string name="birthday">生日</string>
     <string name="age">年齡</string>
     <string name="phone">電話</string>
-    <string name="volunteer_information">志工資訊</string>
-    <string name="current_rank">目前等級</string>
     <string name="status">狀態：</string>
-    <string name="total_shifts">總班次數</string>
-    <string name="last_shift">最後班次</string>
     <string name="shift_history">班次歷史（%1$d 個班次）</string>
     <string name="no_shifts_recorded">無記錄班次</string>
     <string name="actions">操作</string>
-    <string name="not_provided">未提供</string>
     
     <!-- Additional Volunteer Panel Strings -->
     <string name="expired">已過期</string>
     <string name="benefit_details">福利詳情</string>
-    <string name="access_details">通行詳情</string>
     <string name="more_shifts">⋯ 以及 %1$d 個更多班次</string>
     <string name="years_old">%1$d 歲</string>
     
@@ -1127,8 +860,6 @@
     <!-- People Counter -->
     <string name="people_counter_title">人數計數器</string>
     <string name="people_counter_hint">追蹤賓客出席</string>
-    <string name="people_counter_hint_tap_plus_minus">點選 +/- 以調整計數</string>
-    <string name="people_counter_hint_long_press">長按 ±10 人</string>
     <string name="people_counter_reset">重設計數器</string>
     <string name="people_counter_priority">優先</string>
     <string name="people_counter_sheet_synced">計數器最後更新</string>
@@ -1146,10 +877,6 @@
     <string name="camera_not_available">此裝置上的相機硬體不可用或無法運作</string>
     
     <!-- Statistics and Graphs Labels -->
-    <string name="terreau_average">Terreau 平均</string>
-    <string name="groove_average">Groove 平均</string>
-    <string name="total_average">總平均</string>
-    <string name="guest_metrics">賓客指標</string>
     <string name="invitations">邀請</string>
     <string name="volunteers">志工</string>
     <string name="permanent_guests">常客</string>
@@ -1187,12 +914,9 @@
     <string name="age_unknown">年齡未知</string>
     <string name="no_age_data">活躍志工無可用年齡資料</string>
     <string name="not_enough_data">資料不足</string>
-    <string name="stats_category_volunteers">志工</string>
     <string name="stats_category_guest_list">賓客名單</string>
-    <string name="stats_category_pos_activity">POS — 銷售與點數</string>
     <string name="stats_category_pos_mix">POS — 構成</string>
     <string name="stats_section_volunteers">志工</string>
-    <string name="stats_section_guest_list">賓客名單</string>
     <string name="stats_section_pos">POS</string>
     <string name="stats_category_volunteer_activity">志工 — 活動</string>
     <string name="stats_category_volunteer_shifts">志工 — 班次</string>
@@ -1205,7 +929,6 @@
     <string name="stats_category_toc_shifts">班次</string>
     <string name="stats_category_toc_ranks">等級</string>
     <string name="stats_category_toc_profile">資料</string>
-    <string name="stats_category_toc_guest_list">占用</string>
     <string name="stats_category_toc_sales">銷售</string>
     <string name="stats_category_toc_credits">點數</string>
     <string name="stats_category_toc_mix">構成</string>
@@ -1269,7 +992,6 @@
     <string name="stats_nfc_enrollment_subtitle">志工 %1$d / %2$d · 嘉賓 %3$d / %4$d</string>
     <string name="stats_nfc_enrollment_empty">尚未登記 NFC 卡</string>
     <string name="stats_future_entry_pool">待兌現的未來入場</string>
-    <string name="stats_future_entry_pool_description">班次當天開始後仍欠的福利入場次數</string>
     <string name="stats_future_entry_pool_subtitle">仍欠志工的入場券</string>
     <string name="stats_future_entry_pool_empty">沒有剩餘的未來入場</string>
     <string name="stats_temporary_guests">依藝人統計的臨時嘉賓</string>
@@ -1305,15 +1027,11 @@
     <string name="sync_error_occurred">同步期間發生錯誤</string>
     <string name="sync_not_synced_title">應用程式未同步</string>
     <string name="sync_not_synced_message">應用程式已不再同步。請使用重新同步按鈕來更新您的資料。</string>
-    <string name="sync_error_details">錯誤：%1$s</string>
     <string name="sync_error_retry">重試同步</string>
     <string name="sync_error_dismiss">關閉</string>
     <string name="sync_error_dont_tell_today">今天不再告訴我</string>
     
     <!-- Sleep/Resume Sync Warning -->
-    <string name="sync_warning_sleep_resume_title">⚠️ 應用程式未同步</string>
-    <string name="sync_warning_sleep_resume_message">應用程式已不再同步。請按底部的重新同步按鈕進行同步。</string>
-    <string name="sync_error_sleep_resume_detail">📱 您的裝置處於休眠狀態，因此需要重新同步。請按頁面底部的重新同步按鈕。</string>
     
     <!-- Device Time/Date Error -->
     <string name="sync_error_device_time_title">⏰ 裝置時間/日期不正確</string>
@@ -1322,25 +1040,8 @@
     <string name="sync_error_device_time_open_settings">開啟設定</string>
     
     <!-- Specific Sync Error Types -->
-    <string name="sync_error_rate_limit">超過速率限制。請等待 1-2 分鐘後再試。</string>
-    <string name="sync_error_authentication">驗證失敗。請檢查您的 Google Sheets 配置。</string>
-    <string name="sync_error_permission">權限被拒。請確保您的服務帳號對試算表具有編輯者存取權限。</string>
-    <string name="sync_error_network">網路錯誤。請檢查您的網際網路連線。</string>
-    <string name="sync_error_invalid_config">無效配置。請檢查您的設定。</string>
-    <string name="sync_error_spreadsheet_not_found">找不到試算表。請檢查試算表 ID。</string>
-    <string name="sync_error_sheet_not_found">找不到工作表。請檢查配置中的工作表名稱。</string>
-    <string name="sync_error_invalid_data">無效資料格式。請檢查您的 Google Sheets 結構。</string>
-    <string name="sync_error_unknown">發生未知錯誤。請稍後再試。</string>
     
     <!-- Full Sync Errors -->
-    <string name="sync_error_full_sync_failed">完整同步失敗</string>
-    <string name="sync_error_page_change_failed">頁面變更同步失敗</string>
-    <string name="sync_error_volunteer_sync_failed">志工同步失敗</string>
-    <string name="sync_error_guest_sync_failed">賓客同步失敗</string>
-    <string name="sync_error_job_sync_failed">工作同步失敗</string>
-    <string name="sync_error_job_type_sync_failed">工作類型同步失敗</string>
-    <string name="sync_error_venue_sync_failed">場地同步失敗</string>
-    <string name="sync_error_backup_failed">備份失敗</string>
     
     <!-- Sync Success Messages -->
     <string name="sync_success_title">同步成功</string>
@@ -1365,13 +1066,6 @@
     <string name="seasonal_fun_description">啟用特殊季節功能和裝飾</string>
     
     <!-- Settings Categories -->
-    <string name="setup_choose_backend_title">此裝置如何連接？</string>
-    <string name="setup_choose_backend_description">加入現有組織，或設定 Firebase 或 Google 試算表。</string>
-    <string name="setup_backend_sheets">Google Sheets（經典）</string>
-    <string name="setup_backend_firebase">Firebase（即時，建議用於收銀）</string>
-    <string name="setup_firebase_title">連接 Firebase</string>
-    <string name="setup_firebase_description">組織與專案就緒後登入。</string>
-    <string name="setup_firebase_auth_hint">首次同步前請先登入。</string>
     <string name="firebase_org_id_label">組織 ID</string>
     <string name="firebase_org_id_hint">機構的共用名稱（例如：noctulist-club）。每台裝置使用相同 ID。</string>
     <string name="firebase_org_id_invalid">4 至 64 個字元，只能使用字母、數字、- 和 _。不可有空格或重音符號：請寫「collectif-nocturne」，而不是「Collectif Nocturne」。</string>
@@ -1389,12 +1083,8 @@
     <string name="firebase_org_all">全部</string>
     <string name="admin_org_picker_title">選擇 Admin 機構</string>
     <string name="admin_org_picker_message">Admin 中無法使用合併檢視。請選擇要管理的機構。</string>
-    <string name="firebase_sync_title">Firebase 同步</string>
-    <string name="firebase_sync_subtitle">賓客、志工、收銀和門禁裝置的即時同步。</string>
     <string name="firebase_status_signed_in_as">已登入為 %1$s</string>
     <string name="firebase_status_not_signed_in">未登入</string>
-    <string name="firebase_step_org_title">1. 您的組織</string>
-    <string name="firebase_step_org_body">此 ID 在 Firestore 中將同一機構的所有裝置歸為一組。</string>
     <string name="firebase_step_project_title">2. Google Cloud 專案</string>
     <string name="firebase_step_project_body">複製 Project ID、Application ID、API key、Web client ID 和（桌面端）Web client secret。開啟 ? 指南並選擇 Firebase 控制台或 Google Cloud 控制台。</string>
     <string name="firebase_step_project_where">僅限機構的 Firebase/Google Cloud 專案。請勿將開發者 Gmail 桌面 OAuth JSON 用於登入。</string>
@@ -1428,52 +1118,32 @@
     <string name="firebase_join_error_invite_missing">此加入碼缺少邀請碼。請向管理員索取新的完整 QR 碼，或在下方輸入 8 個字元的邀請碼。</string>
     <string name="firebase_join_error_invalid">這不是 NoctuList 加入碼。請從管理員裝置（設定 → Firebase 同步）掃描加入 QR 碼。</string>
     <string name="firebase_join_qr_need_config">請先填寫組織 ID 和專案選項以產生加入 QR 碼。</string>
-    <string name="firebase_join_copy_code">複製設定碼</string>
-    <string name="firebase_join_code_copied">設定碼已複製</string>
     <string name="firebase_join_scan_title">加入此組織</string>
     <string name="firebase_join_scan_body">掃描管理員 QR（建議），或貼上設定碼。完整代碼已含邀請碼，無需第二個碼。</string>
     <string name="firebase_join_scan">掃描 QR 碼</string>
-    <string name="firebase_join_paste_label">設定碼</string>
     <string name="firebase_join_paste_code">套用代碼</string>
     <string name="firebase_join_received">已收到設定 — 使用 Google 登入以完成加入。</string>
-    <string name="firebase_join_wizard_option">加入現有組織</string>
-    <string name="firebase_join_wizard_option_body">掃描管理員 QR 或貼上設定碼（含邀請碼）。</string>
     <string name="firebase_join_config_code_label">設定碼</string>
     <string name="firebase_join_config_code_hint">以 noctulist-fb 開頭的長碼 — 與 QR 內容相同（含邀請碼）。</string>
     <string name="firebase_join_invite_code_label">邀請碼（選填）</string>
     <string name="firebase_join_invite_code_hint">僅舊版 QR 未包含時需要。完整代碼已包含。</string>
-    <string name="firebase_join_invite_copy">複製邀請碼</string>
-    <string name="firebase_join_invite_copied">邀請碼已複製</string>
-    <string name="firebase_join_invite_admin_body">也已包含在上方 QR 與設定碼中。此處顯示便於核對或單獨分享。</string>
-    <string name="firebase_join_invite_missing_body">此裝置上沒有邀請碼。建立一個以啟用加入 QR 碼（其他裝置同步時需要）。</string>
-    <string name="firebase_join_invite_create">建立邀請碼</string>
-    <string name="firebase_join_invite_rotate">更換邀請碼</string>
     <string name="firebase_join_or_enter_codes">或貼上設定碼</string>
-    <string name="firebase_create_new_option">設定新 Firebase（管理員）</string>
     <string name="firebase_project_configured_hidden">Firebase 專案已設定（詳情已隱藏）</string>
     <string name="firebase_project_secrets_restricted">僅當您既是本機管理員又是 Firebase 組織管理員時，才能檢視專案密鑰。請使用具有 Firebase 管理員角色的 Google 帳號登入。</string>
     <string name="firebase_join_qr_restricted">只有同時具備 Firebase 組織管理員身分的本機管理員才能顯示加入 QR 與邀請碼。</string>
     <string name="firebase_team_role_admin_desc">管理員 — 完整設定、遷移、邀請他人、全部資料。</string>
-    <string name="firebase_team_role_door_desc">門禁 / 售票 — 賓客名單、工作、場地（Billeterie）。</string>
-    <string name="firebase_team_role_pos_desc">收銀 — 銷售、帳戶餘額、轉帳（caisse）。</string>
-    <string name="firebase_team_show">邀請他人 / 指派角色</string>
     <string name="firebase_team_role_member_desc">成員 — 團隊裝置的同步存取。開啟管理模式仍需要本機管理員卡。</string>
     <string name="firebase_team_error_no_org">請先選擇單一組織（不要選「全部」）。</string>
     <string name="firebase_team_error_email_required">此組織限制電子郵件網域。請同時填寫其 Google 電子郵件。</string>
     <string name="firebase_team_error_permission">Firestore 拒絕了此變更。請用具有 Firebase 管理員角色的 Google 帳號登入後再試。</string>
     <string name="firebase_team_load_error">無法載入成員清單。請確認您已以組織成員身分登入。</string>
     <string name="firebase_team_error_not_ready">Firebase 尚未就緒。請使用 Google 登入，並等到連線顯示為就緒。</string>
-    <string name="firebase_team_uid_short">UID %1$s</string>
     <string name="firebase_role_member">成員</string>
     <string name="firebase_email_domains_body">僅地址以這些網域之一結尾的 Google 帳號可登入並存取組織資料。留空則允許任意電子郵件。</string>
     <string name="firebase_email_domains_label">網域</string>
     <string name="firebase_email_domains_hint">範例：example.ch 或 @example.ch</string>
     <string name="firebase_member_unknown_email">Google 帳戶（電子郵件未知）</string>
     <string name="firebase_role_admin">管理員</string>
-    <string name="firebase_role_door">門禁</string>
-    <string name="firebase_role_pos">收銀</string>
-    <string name="firebase_tools_title">附加功能</string>
-    <string name="firebase_tools_body">選用工具，不會變更目前活躍後端。</string>
     <string name="firebase_migrate_to_sheets">切換到 Google Sheets…</string>
     <string name="sheets_migrate_to_firebase">切換到 Firebase…</string>
     <string name="sheets_migrate_card_title">升級到 Firebase</string>
@@ -1516,11 +1186,6 @@
     <string name="follow_factory_reset_body">清除此裝置上的所有資料與設定，並重新啟動設定精靈。僅在無法連線到新資料庫時使用。已傳送到機構資料庫的資料不受影響。</string>
     <string name="follow_factory_reset_confirm">清除並重新設定</string>
     <string name="backend_mismatch_title">偵測到資料庫遷移</string>
-    <string name="backend_mismatch_billeterie_message">機構已完成遷移。管理員須在此裝置上開啟 Admin 以重新設定同步。</string>
-    <string name="backend_mismatch_welcome_title">機構資料庫已變更</string>
-    <string name="backend_mismatch_welcome_body">另一台裝置遷移了機構後端。開啟 Admin 並輸入新連線詳情以解鎖編輯。</string>
-    <string name="backend_mismatch_open_admin">開啟 Admin</string>
-    <string name="backend_mismatch_later">稍後</string>
     <string name="backend_mismatch_soft_lock">後端遷移待處理時編輯已鎖定。開啟 Admin 以重新連線。</string>
     <string name="sheets_mirror_section_title">Google Sheets 鏡像</string>
     <string name="sheets_mirror_section_body">Firebase 為活躍後端時，可選單向匯出到單獨試算表。</string>
@@ -1537,14 +1202,9 @@
 <!-- App Icon Settings -->
     <string name="app_icon_title">應用程式圖示</string>
     <string name="app_icon_description">選擇您偏好的圖示樣式</string>
-    <string name="app_icon_selected">✓ 已選擇</string>
     <string name="app_icon_auto_adapt_title">根據系統主題自動調整圖示</string>
     <string name="app_icon_auto_adapt_description">根據您的系統主題自動在淺色和深色圖示之間切換</string>
     <string name="app_icon_auto_adapt_enabled">自動調整已啟用。圖示將根據系統主題更新。</string>
-    <string name="app_icon_restart_title">重新啟動應用程式</string>
-    <string name="app_icon_restart_message">請重新啟動應用程式以使圖示變更生效。</string>
-    <string name="app_icon_restart_now">立即重新啟動</string>
-    <string name="app_icon_restart_later">稍後</string>
     
     <!-- Graph Export -->
     <string name="exporting">正在匯出⋯</string>
@@ -1581,38 +1241,18 @@
     <string name="pos_report_generate">產生 PDF</string>
     <string name="pos_report_generating">正在產生 PDF…</string>
     <string name="pos_report_preview_title">報表已就緒</string>
-    <string name="pos_report_preview_summary">%1$d 筆 POS 銷售 · %2$s 現金/刷卡 · 共 %3$d 筆轉帳</string>
     <string name="pos_report_share">分享報表</string>
     <string name="pos_report_open">開啟報表</string>
-    <string name="pos_report_file_size">大小</string>
     <string name="pos_report_venue_scope_all">合計（所有場地）</string>
     <string name="pos_report_venue_scope_global">全域</string>
-    <string name="pos_report_venue_label">場地</string>
     <string name="pos_venue_global">全域</string>
     <string name="pos_venue_selector_label">銷售場地</string>
-    <string name="pos_venue_current">目前場地：%1$s</string>
     <string name="sales_item_venues_label">銷售場地</string>
-    <string name="sales_item_venues_hint">選擇此商品可在哪些場地的 POS 銷售。</string>
     <string name="pos_report_preview_period">涵蓋期間</string>
     <string name="pos_report_save_as">另存為…</string>
     <string name="open_with">開啟方式</string>
-    <string name="active_volunteers_graph">活躍志工圖表</string>
     
     <!-- Tablet-specific strings (also in default locale for lint) -->
-    <string name="tablet_optimized">最佳化平板電腦檢視</string>
-    <string name="large_screen_experience">大螢幕增強體驗</string>
-    <string name="nav_dashboard_tablet">儀表板概覽</string>
-    <string name="nav_guests_tablet">賓客管理</string>
-    <string name="nav_volunteers_tablet">志工管理</string>
-    <string name="nav_shifts_tablet">班次追蹤</string>
-    <string name="nav_benefits_tablet">福利概覽</string>
-    <string name="nav_settings_tablet">設定與配置</string>
-    <string name="volunteer_manager_tablet">綜合志工管理系統</string>
-    <string name="guest_list_management_tablet">所有已設定場地的完整賓客名單管理</string>
-    <string name="volunteer_benefits_overview_tablet">詳細的志工福利和狀態追蹤</string>
-    <string name="shift_tracking_tablet">完整的班次追蹤和工作管理</string>
-    <string name="shield_optimized">最佳化 NVIDIA Shield 平板電腦</string>
-    <string name="enhanced_touch_targets">增強觸控目標以獲得更好的互動</string>
     
     <!-- Easter Egg Games -->
     <string name="easter_egg_hextris">Hextris</string>
@@ -1633,9 +1273,6 @@
     
     <!-- Entry Validation -->
     <string name="validate_entry">驗證入場</string>
-    <string name="validate_entry_description">該志工有一次未使用的免費入場權益（來自「不可享受當晚活動」班次）。滑動以確認入場。</string>
-    <string name="validate_entry_description_one_future">該志工還剩一次未來活動入場（單次使用）。滑動以確認此次入場。</string>
-    <string name="validate_entry_description_n_remaining">該志工還剩 %1$d 次未來活動入場（單次使用）。滑動以確認一次入場。</string>
     <string name="validate_entry_description_with_invites">志工入場 + %1$d 位賓客。滑動確認。</string>
     <string name="validate_entry_description_solo">單人入場（無賓客）。滑動確認。</string>
     <string name="slide_to_confirm">滑動確認入場</string>
@@ -1656,29 +1293,14 @@
     <string name="activity_one_year_ago">1 年前</string>
     <string name="activity_years_ago">%1$d 年前</string>
     <string name="cleanup_to_delete_count">將刪除 (%1$d)</string>
-    <string name="activity_status_active_today">活躍（今天）</string>
-    <string name="activity_status_active_days_ago">活躍（%1$d天前）</string>
-    <string name="activity_status_active_months_ago">活躍（%1$d個月前）</string>
-    <string name="activity_status_inactive_years_ago">不活躍（%1$d年前）</string>
     <string name="legend_badge_label">傳奇</string>
 
     <!-- Billeterie Scanner -->
     <string name="billeterie_scanner_tap_to_activate">點擊啟用相機</string>
-    <string name="billeterie_scanner_tap_to_pause">點擊暫停</string>
-    <string name="billeterie_scanner_entry_approved">准許入場</string>
-    <string name="billeterie_scanner_entry_validated">入場已驗證！</string>
     <string name="billeterie_scanner_friend_entry_button">為 +1 使用單次入場</string>
     <string name="billeterie_scanner_friend_entry_description_one">使用該志工的一次單次入場，讓另外 1 人入場。</string>
     <string name="billeterie_scanner_friend_entry_description_many">使用該志工的一次單次入場，讓另外 %1$d 人入場。</string>
     <string name="billeterie_scanner_friend_entry_validated">已為 +1 驗證單次入場</string>
-    <string name="billeterie_scanner_scan_next">掃描下一位</string>
-    <string name="billeterie_scanner_no_entry">無法入場</string>
-    <string name="billeterie_scanner_no_benefits">此人沒有入場權益</string>
-    <string name="billeterie_scanner_guest_found">已找到賓客</string>
-    <string name="billeterie_scanner_validate_ticket">驗證門票</string>
-    <string name="billeterie_scanner_ready">準備掃描…</string>
-    <string name="billeterie_scanner_with_invites">+%1$d 位邀請</string>
-    <string name="billeterie_scanner_error">錯誤</string>
     <string name="billeterie_scanner_scanned_org">組織：%1$s</string>
 
     <!-- Admin Setup (first admin creation) -->
@@ -1694,43 +1316,23 @@
     <string name="admin_setup_create_guest_desc">填寫新管理員賓客的詳細資訊</string>
     <string name="admin_setup_create_volunteer_title">建立管理員志工</string>
     <string name="admin_setup_create_volunteer_desc">填寫新管理員志工的詳細資訊</string>
-    <string name="admin_setup_access_title">如何登入？</string>
-    <string name="admin_setup_access_desc">您希望如何以首位管理員身份登入？</string>
-    <string name="admin_setup_access_explained">請在下方選擇一項。\n\n• QR碼 — 在歡迎畫面掃描。適合分享給其他工作人員或其他手機。\n\n• NFC 卡 — 綁定一張卡或標籤，在本裝置上感應即可快速進入管理模式。</string>
     <string name="admin_setup_created_line">已將 %1$s 新增為管理員。</string>
     <string name="admin_setup_done_title">設定完成</string>
     <string name="admin_setup_done_message">%1$s 可在歡迎畫面使用您選擇的方式進入管理模式。之後可隨時在應用程式中新增或變更方式。</string>
     <string name="admin_setup_btn_skip">略過</string>
-    <string name="admin_setup_btn_qr">QR碼</string>
-    <string name="admin_setup_btn_nfc">NFC 卡</string>
-    <string name="admin_setup_nfc_linked_title">已綁定 NFC</string>
-    <string name="admin_setup_use_qr">使用QR碼</string>
-    <string name="admin_setup_use_qr_desc">產生並分享管理員登入QR碼</string>
     <string name="admin_setup_use_nfc">新增NFC卡</string>
     <string name="admin_setup_use_nfc_desc">指定NFC卡用於管理員登入</string>
     <string name="admin_setup_creating">正在建立管理員…</string>
-    <string name="admin_setup_success">管理員建立成功！</string>
-    <string name="admin_setup_error">建立管理員失敗：%1$s</string>
     <string name="admin_setup_qr_title">管理員QR碼</string>
     <string name="admin_setup_qr_description">分享此QR碼用於管理員登入。您可以透過下方按鈕分享或手動輸入電子郵件。</string>
     <string name="admin_setup_qr_unavailable">無法產生 QR 碼。請重試或使用 NFC。</string>
-    <string name="admin_setup_qr_saved">我已儲存 QR 碼</string>
     <string name="admin_setup_qr_next_step_hint">指派 NFC 卡以便快速登入，或點選完成並從上一畫面掃描此 QR 碼。</string>
-    <string name="admin_setup_access_required">繼續前請分享或儲存 QR 碼，或分配 NFC 卡。</string>
-    <string name="admin_setup_nfc_assigned">NFC卡已指定！您現在可以使用此卡進行管理員登入。</string>
     <string name="admin_setup_done">完成</string>
-    <string name="admin_setup_skip">暫時跳過</string>
     <string name="no_admin_recovery_title">還原管理員存取</string>
     <string name="no_admin_recovery_description">此機構尚無管理員。請在下方建立一位，然後以其 NFC 卡或 QR 碼登入。</string>
     <string name="no_admin_recovery_panel_hint">掃描管理員 NFC 卡或 QR 碼，或建立新管理員。</string>
     <string name="no_admin_recovery_create_admin">建立管理員</string>
     <string name="admin_setup_no_admin_warning">警告：沒有管理員將無法存取管理模式。</string>
-    <string name="local_admin_section_title">應用程式管理員權限</string>
-    <string name="local_admin_section_body">本機管理員權限可讓此人用 NFC 卡或 QR 碼開啟管理模式。只有 Firebase 組織管理員在掃描自己的管理員卡之後，才能授予或撤銷該權限。</string>
-    <string name="local_admin_status_yes">%1$s 已擁有本機管理員權限</string>
-    <string name="local_admin_status_no">%1$s 沒有本機管理員權限</string>
-    <string name="local_admin_grant_button">授予本機管理員權限</string>
-    <string name="local_admin_revoke_button">撤銷本機管理員權限</string>
     <string name="local_admin_grant_title">授予本機管理員</string>
     <string name="local_admin_revoke_title">撤銷本機管理員</string>
     <string name="local_admin_grant_subtitle">讓 %1$s 可以用其卡片或 QR 碼開啟管理模式。</string>
@@ -1755,44 +1357,12 @@
 
     <!-- Announcements -->
     <string name="settings_category_announcements">公告</string>
-    <string name="announcements_reception_title">啟用接收</string>
-    <string name="announcements_reception_description">顯示或隱藏傳入的公告</string>
-    <string name="announcements_tracked_venues_title">追蹤的場所</string>
-    <string name="announcements_tracked_venues_description">選擇您希望接收公告的場所</string>
-    <string name="announcements_tracked_venues_all">所有場所</string>
-    <string name="announcements_validity_title">有效期限</string>
-    <string name="announcements_validity_description">超過此時長的訊息將不再顯示</string>
-    <string name="announcements_validity_15min">15分鐘</string>
-    <string name="announcements_validity_30min">30分鐘</string>
-    <string name="announcements_validity_1h">1小時</string>
-    <string name="announcements_validity_2h">2小時</string>
-    <string name="announcements_validity_4h">4小時</string>
-    <string name="announcements_non_admin_send_title">允許非管理員發送</string>
-    <string name="announcements_non_admin_send_description">允許售票、吧檯和寄物處發送公告</string>
     <string name="announcement_button_label">發布公告</string>
-    <string name="announcement_send_title">發送公告</string>
-    <string name="announcement_destination_label">目標場所</string>
-    <string name="announcement_all_venues">所有場所</string>
-    <string name="announcement_title_label">收件人 / 標題</string>
-    <string name="announcement_title_placeholder">簡短主題…</string>
-    <string name="announcement_message_label">訊息</string>
-    <string name="announcement_message_placeholder">訊息內容…</string>
-    <string name="announcement_send_button">發送</string>
-    <string name="announcement_cancel_button">取消</string>
-    <string name="announcement_sending">發送中…</string>
-    <string name="announcement_sent_success">公告已發送！</string>
-    <string name="announcement_sent_error">發送公告失敗</string>
-    <string name="announcement_popup_title">公告</string>
-    <string name="announcement_popup_close">關閉</string>
-    <string name="announcement_popup_from">來自：%1$s</string>
 
     <!-- 外部藍牙 NFC 讀卡機（ACR1255U-J1） -->
     <string name="settings_category_external_reader">NFC 讀卡機</string>
-    <string name="settings_category_pcsc_reader">USB NFC 讀卡機</string>
-    <string name="pcsc_reader_description">連接 ACS ACR122U 或相容的 USB NFC 讀卡機。macOS 與 Windows 內建 PC/SC；Linux 請安裝並啟動 pcscd。</string>
     <string name="desktop_external_reader_description">請以 USB 連接 ACS 讀卡機（建議），或在 Windows 上設定藍牙。將卡片放在非接觸面，然後點「測試讀卡機」。</string>
     <string name="desktop_ble_reader_picker_subtitle">請先在系統藍牙中配對 ACR1255U-J1，再於此選擇。已出現在 PC/SC 的讀卡機可立即使用。</string>
-    <string name="desktop_ble_reader_not_found">找不到 ACR1255U-J1。請開機、在藍牙中配對並安裝 ACS PC/SC 驅動程式。</string>
     <string name="desktop_ble_reader_pcsc_ready">PC/SC 就緒</string>
     <string name="desktop_ble_reader_not_pcsc_ready">已配對 · 尚未出現在 PC/SC（請安裝 ACS 藍牙驅動程式）</string>
     <string name="external_reader_description">請在此選擇外部 NFC 讀卡機。讀卡機可能顯示於 Android 藍牙設定中，但無法從該處與本應用程式建立連線。</string>
@@ -1819,13 +1389,8 @@
     <string name="ble_reader_other_truncated">顯示 %1$d / %2$d 個裝置（訊號最強優先）</string>
     <string name="ble_reader_rssi_label">%1$d dBm</string>
     <string name="ble_reader_scanning">正在掃描藍牙裝置…</string>
-    <string name="ble_reader_scanning_hint">此對話框開啟期間會持續掃描。</string>
-    <string name="ble_reader_show_all">顯示所有藍牙裝置</string>
-    <string name="ble_reader_show_acr_only">僅顯示 ACR 讀卡機</string>
     <string name="ble_reader_unnamed">未命名裝置</string>
     <string name="ble_reader_bonded_label">已配對</string>
-    <string name="ble_reader_row_subtitle">%1$s · %2$s</string>
-    <string name="ble_reader_row_subtitle_bonded">%1$s · %2$s · 已配對</string>
     <string name="ble_reader_bluetooth_off">藍牙已關閉。請開啟後再掃描讀卡機。</string>
     <string name="ble_reader_bluetooth_unavailable">此裝置不支援藍牙。</string>
     <string name="ble_reader_scan_permission_denied">需要藍牙掃描權限。</string>
@@ -1834,8 +1399,6 @@
     <string name="ble_reader_scanner_unavailable">藍牙低功耗掃描器無法使用。</string>
     <string name="ble_reader_low_level_error">藍牙掃描失敗。請關閉並重新開啟藍牙後再試一次。</string>
     <string name="ble_reader_enable_bluetooth">開啟藍牙</string>
-    <string name="ble_reader_not_acr1255">所選藍牙裝置不是 ACS ACR1255U-J1 讀卡機。</string>
-    <string name="ble_reader_verification_inconclusive_saved">讀卡機驗證結果不確定，裝置仍已儲存。</string>
 
     <!-- UI strings (shared components / desktop) -->
     <string name="noctulist_admin_title">NoctuList 管理</string>
@@ -1875,18 +1438,13 @@
     <string name="account_credit_tooltip">新增餘額</string>
     <string name="account_debit_tooltip">扣除餘額</string>
     <string name="account_remove_money">扣除金額</string>
-    <string name="adjust_account_button">調整帳戶</string>
-    <string name="adjust_account_title">調整帳戶餘額</string>
-    <string name="admin_auth_biometric_cancel">改用 QR / NFC</string>
     <string name="admin_auth_biometric_error">生物辨識驗證失敗：%1$s</string>
     <string name="admin_auth_biometric_prompt_subtitle">請以生物辨識驗證身分</string>
     <string name="admin_auth_biometric_prompt_title">管理員驗證</string>
-    <string name="admin_auth_fingerprint_description">以指紋驗證以進入管理員模式</string>
     <string name="admin_auth_use_fingerprint">使用指紋</string>
     <string name="amount_label">金額</string>
     <string name="biometric_admin_login_description">允許使用此裝置的指紋感應器進入管理員模式</string>
     <string name="biometric_admin_login_disabled">指紋管理員登入已停用</string>
-    <string name="biometric_admin_login_enabled">指紋管理員登入已啟用</string>
     <string name="biometric_admin_login_none_enrolled">此裝置尚未登錄指紋。請先在裝置設定中新增指紋。</string>
     <string name="biometric_admin_login_not_available">此裝置不支援生物辨識驗證</string>
     <string name="biometric_admin_login_title">指紋管理員登入</string>
@@ -1912,13 +1470,10 @@
     <string name="pos_negative_balance_message">已使用購買信用緩衝。帳戶餘額現為 %1$s。</string>
     <string name="currency_setting_label">貨幣</string>
     <string name="desktop_billeterie_camera_stop">停止網路攝影機</string>
-    <string name="desktop_billeterie_nfc_connected">讀卡機已連線 — 準備掃描</string>
     <string name="desktop_billeterie_nfc_disconnected">未偵測到 NFC 讀卡機 — 請在設定中連接 USB 或藍牙讀卡機</string>
     <string name="desktop_billeterie_nfc_reading">正在讀取卡片…</string>
     <string name="desktop_billeterie_nfc_section">NFC 讀卡機</string>
     <string name="desktop_billeterie_scan_next_shortcut">按 Enter ↵ 掃描下一位</string>
-    <string name="desktop_billeterie_webcam_section">QR 碼（網路攝影機）</string>
-    <string name="desktop_nfc_no_reader">尚未偵測到讀卡機。請插入 USB；若為全新安裝，請開啟「首次設定」。</string>
     <string name="desktop_nfc_usb_connected">USB 已連線</string>
     <string name="desktop_nfc_ble_connected">藍牙就緒</string>
     <string name="desktop_nfc_ble_not_ready">已選藍牙 · 尚未就緒</string>
@@ -1933,7 +1488,6 @@
     <string name="desktop_nfc_setup_ble">藍牙（僅 Windows）：安裝 ACS Bluetooth PC/SC → 在 Windows 藍牙中配對 → ACS Bluetooth Device Management Tool → Install → 在此選擇讀卡機。僅配對不夠。</string>
     <string name="desktop_nfc_advanced_title">進階 / 疑難排解</string>
     <string name="desktop_nfc_advanced_hint">僅在「測試讀卡機」失敗時使用：檢查 Windows 看到的 PC/SC 介面，或修正 USB 驅動程式堆疊。</string>
-<string name="desktop_ble_supported_windows">藍牙（ACR1255U-J1）：請安裝 ACS 藍牙 PC/SC 驅動程式，在 Windows 藍牙設定中配對讀卡機，然後在下方選取。</string>
     <string name="desktop_ble_unsupported_linux">Linux 不支援藍牙（無 ACS BLE PC/SC 驅動程式）。請改用 USB 模式，並搭配 pcscd 與 ACS USB 驅動程式。</string>
     <string name="desktop_ble_unsupported_macos">macOS 不支援藍牙（無 ACS BLE PC/SC 驅動程式）。請改用 USB 模式與 ACS USB 驅動程式。</string>
     <string name="desktop_list_pcsc_readers">列出 PC/SC 讀卡機</string>
@@ -1943,7 +1497,6 @@
     <string name="desktop_qr_no_webcam_generic">未偵測到網路攝影機。請檢查相機權限，或開啟 QR 圖片。</string>
     <string name="desktop_qr_no_webcam_linux">未偵測到網路攝影機。請檢查相機權限（V4L2/PipeWire）以及是否屬於 video 群組，或開啟 QR 圖片。</string>
     <string name="desktop_qr_no_webcam_mac">未偵測到網路攝影機。請在系統設定中授予相機存取權，或開啟 QR 圖片。</string>
-    <string name="desktop_qr_open_image">開啟 QR 圖片…</string>
     <string name="desktop_qr_opening_camera">正在開啟相機…</string>
     <string name="desktop_qr_opening_file_picker">選擇圖片檔案…</string>
     <string name="desktop_qr_dialog_title">掃描 QR 碼</string>
@@ -1953,15 +1506,8 @@
     <string name="desktop_qr_other_method">選擇其他方式</string>
     <string name="desktop_qr_point_at_code">將 QR 碼對準相機</string>
     <string name="desktop_qr_start_webcam">啟動網路攝影機</string>
-    <string name="desktop_usb_reader_test_button">測試 USB 讀卡機</string>
     <string name="desktop_acs_prefer_usb">建議：USB 模式（硬體開關）比藍牙更適合門禁與 POS。</string>
     <string name="desktop_acs_windows_usb_banner">若讀卡機有嗶聲但測試沒有 UID：安裝 ACS USB PC/SC，確認 PICC 介面；若仍為 Microsoft CCID，請啟用 Escape Command，然後重新插拔。</string>
-    <string name="desktop_acs_ble_setup_steps">藍牙設定（Windows）：
-1. 安裝 ACS Bluetooth PC/SC MSI
-2. 在 Windows 藍牙設定中配對讀卡機
-3. 執行 ACS Bluetooth Device Management Tool → Install
-4. 在「列出 PC/SC 讀卡機」中確認 BLE 項目
-僅配對不夠——沒有 Management Tool，連線常會先連上再中斷。</string>
     <string name="desktop_acs_open_drivers">下載 ACS 驅動程式</string>
     <string name="desktop_acs_probe_drivers">檢查 USB 驅動程式</string>
     <string name="desktop_acs_enable_escape">啟用 Escape Command（系統管理員）</string>
@@ -1990,7 +1536,6 @@
     <string name="emoji_section_merch">周邊商品</string>
     <string name="emoji_section_services">付款與服務</string>
     <string name="manual_adjustment_default_note">手動調整</string>
-    <string name="note_label">備註</string>
     <string name="numpad_add_to_cart">加入購物車</string>
     <string name="numpad_backspace">退格</string>
     <string name="numpad_clear">清除</string>
@@ -2005,25 +1550,16 @@
     <string name="pos_bar_discount_cash_hint">適用於現金或刷卡付款</string>
     <string name="pos_cart_empty">購物車是空的 — 點選商品以加入</string>
     <string name="pos_cart_title">購物車</string>
-    <string name="pos_cash_payment_bar_discount_applied">已對差額套用 %1$d\u0025 折扣</string>
-    <string name="pos_cash_payment_cancel">取消銷售</string>
     <string name="pos_cash_payment_confirm">付款並確認</string>
-    <string name="pos_cash_payment_credit_covers">帳戶可支付 %1$s。</string>
     <string name="pos_cash_payment_due_label">請以現金或刷卡支付</string>
-    <string name="pos_cash_payment_message">帳戶可支付 %1$s。是否要以現金或刷卡支付 %2$s 以完成銷售？</string>
-    <string name="pos_cash_payment_title">餘額不足</string>
     <string name="pos_category_all">全部</string>
     <string name="pos_clear_cart">清空</string>
     <string name="pos_clear_customer">更換個人檔案</string>
-    <string name="pos_customer_balance">餘額：%1$s</string>
     <string name="pos_customer_guest_label">賓客</string>
-    <string name="pos_customer_recognized">已辨識 %1$s</string>
-    <string name="pos_insufficient_funds">餘額不足</string>
     <string name="pos_items_count">%1$d 件商品</string>
     <string name="pos_manual_amount">手動金額</string>
     <string name="pos_manual_default_label">手動</string>
     <string name="pos_pay_cash_card">以現金或刷卡支付 %1$s</string>
-    <string name="pos_reader_active">讀卡機啟用中</string>
     <string name="pos_reader_not_connected">未連接讀卡機</string>
     <string name="pos_reader_scanning">正在進行 NFC 掃描</string>
     <string name="pos_reader_waiting">等待卡片</string>
@@ -2031,14 +1567,8 @@
     <string name="pos_sale_next">下一位</string>
     <string name="pos_sale_next_hint">掃描下一張卡</string>
     <string name="pos_sale_next_shortcut">Enter ↵</string>
-    <string name="pos_sale_remaining_credit">剩餘餘額：%1$s</string>
     <string name="pos_sale_success">銷售完成！</string>
-    <string name="pos_scan_customer">掃描卡片或 QR</string>
-    <string name="pos_scan_next">掃描下一張卡</string>
     <string name="pos_select_customer_first">請先掃描個人檔案</string>
-    <string name="pos_step_add">新增商品</string>
-    <string name="pos_step_scan">掃描卡片</string>
-    <string name="pos_step_validate">確認</string>
     <string name="pos_title">POS</string>
     <string name="pos_total">合計：%1$s</string>
     <string name="pos_unknown_card">無法辨識的卡片</string>
@@ -2071,7 +1601,6 @@
     <string name="sales_category_merch">周邊</string>
     <string name="sales_category_other">其他</string>
     <string name="sales_category_vestiaire">衣帽間</string>
-    <string name="sales_emoji_label">表情符號</string>
     <string name="show_all_transfers">顯示全部轉帳</string>
     <string name="show_fewer_transfers">顯示較少轉帳</string>
     <string name="transfers_sheet_label">轉帳工作表</string>
@@ -2089,8 +1618,6 @@
     <string name="desktop_pcsc_library_unavailable">PC/SC 程式庫無法使用</string>
     <string name="desktop_pcsc_no_ble_reader">PC/SC 中沒有藍牙 NFC 讀卡機。
 請在系統藍牙設定中配對 ACR1255U-J1，並安裝 ACS 驅動程式。</string>
-    <string name="desktop_pcsc_no_card_on_reader">讀卡機上未偵測到卡片</string>
-    <string name="desktop_pcsc_no_card_present">沒有卡片</string>
     <string name="desktop_pcsc_no_reader">無 PC/SC 讀卡機</string>
     <string name="desktop_pcsc_no_readers_found">找不到 PC/SC 讀卡機。</string>
     <string name="desktop_pcsc_no_readers_hint">找不到 PC/SC 讀卡機。
@@ -2110,35 +1637,12 @@
     <string name="desktop_pcsc_unavailable">PC/SC 無法使用</string>
     <string name="desktop_pcsc_using_reader">使用中：%1$s</string>
     <string name="desktop_pcsc_waiting_card">等待卡片（最長 %1$d 秒）…</string>
-    <string name="desktop_pcsc_waiting_removal">等待移除卡片</string>
     <string name="desktop_usb_nfc_reader">USB NFC 讀卡機</string>
     <string name="done">完成</string>
     <string name="email_gmail_connect_activity_unavailable">無法連接：Activity 內容不可用</string>
     <string name="email_gmail_connect_api">連接 Gmail API</string>
     <string name="email_gmail_connect_api_hint">您的 Google 帳戶已儲存。在 Android TV 與較舊裝置上，還需額外授權步驟才能連接 Gmail API。</string>
     <string name="pos_sale_complete_message">銷售完成</string>
-    <string name="rate_limit_action_auto_retry">應用程式會自動以退避策略重試</string>
-    <string name="rate_limit_action_check_quota">檢查是否有其他應用程式使用相同 API 配額</string>
-    <string name="rate_limit_action_reduce_freq">考慮在設定中降低同步頻率</string>
-    <string name="rate_limit_action_wait">等待 1-2 分鐘後再試</string>
-    <string name="rate_limit_current_limits">目前 API 限制：</string>
-    <string name="rate_limit_dialog_title">超過 API 速率限制</string>
-    <string name="rate_limit_per_100_seconds">每 100 秒</string>
-    <string name="rate_limit_per_100_value">每專案 500 次請求</string>
-    <string name="rate_limit_per_user_requests">每位使用者請求</string>
-    <string name="rate_limit_per_user_value">每位使用者每分鐘 60 次</string>
-    <string name="rate_limit_read_requests">讀取請求</string>
-    <string name="rate_limit_read_value">每專案每分鐘 300 次</string>
-    <string name="rate_limit_retry_sync">重試同步</string>
-    <string name="rate_limit_tips_body">• 尖峰時段改用手動同步而非自動同步
-• 若經常達到限制，請降低同步頻率
-• 到 Google Cloud Console 查看配額使用情況</string>
-    <string name="rate_limit_tips_title">提示：</string>
-    <string name="rate_limit_too_many_requests">請求過多</string>
-    <string name="rate_limit_wait_message">您已達到 Google Sheets API 速率限制。請等待 1-2 分鐘後再試。</string>
-    <string name="rate_limit_what_to_do">該怎麼做：</string>
-    <string name="rate_limit_write_requests">寫入請求</string>
-    <string name="rate_limit_write_value">每專案每分鐘 300 次</string>
     <string name="theme_hue_label">色相（彩虹）：%1$d°</string>
     <string name="theme_luminosity_label">亮度：%1$d%</string>
     <string name="theme_saturation_label">飽和度：%1$d%</string>
@@ -2150,9 +1654,7 @@
     <!-- Temporary guests (Firebase) -->
     <string name="temp_guest_access_settings_title">臨時嘉賓權限</string>
     <string name="temp_guest_access_settings_description">可在此場地授予臨時嘉賓的特殊權限（舞台、後台、VIP…）。</string>
-    <string name="temp_guest_access_no_venue">尚無啟用的場地。先建立一個再定義其權限。</string>
     <string name="temp_guest_access_venue_empty">此場地沒有特殊權限。</string>
-    <string name="temp_guest_access_venue_count">已設定 %1$d 項權限。</string>
     <string name="temp_guest_access_add">新增權限</string>
     <string name="temp_guest_access_add_title">在 %1$s 新增權限</string>
     <string name="temp_guest_access_name_label">權限名稱</string>
@@ -2162,7 +1664,6 @@
     <string name="temp_guest_credits_setting_title">臨時嘉賓的信用帳戶</string>
     <string name="temp_guest_credits_setting_description">讓臨時嘉賓像常駐嘉賓一樣擁有吧台餘額。預設關閉。</string>
     <string name="temp_guest_contact_email_label">聯絡地址</string>
-    <string name="temp_guest_contact_email_hint">接收此賓客名單所有 QR 碼的人。</string>
     <string name="temp_guest_venue_label">場地</string>
     <string name="temp_guest_venue_placeholder">選擇場地</string>
     <string name="temp_guest_access_person_label">特殊權限</string>
@@ -2172,10 +1673,7 @@
     <string name="date_shortcut_this_saturday">本週六</string>
     <string name="temp_guest_accesses_title">已授權權限</string>
     <string name="temp_guest_no_access">無特殊權限</string>
-    <string name="temp_guest_entry_status_label">入場</string>
     <string name="temp_guest_entry_validated_at">%1$s 已入場</string>
-    <string name="temp_guest_entry_not_yet">尚未入場</string>
-    <string name="temp_guest_validate_entry">確認入場</string>
     <string name="temp_guest_entry_single_use_hint">一次性入場：確認後該嘉賓將離開今天的名單。</string>
     <string name="temp_guest_email_tab">藝人名單</string>
     <string name="temp_guest_send_choice_title">要傳送哪些 QR Code？</string>
@@ -2183,9 +1681,6 @@
     <string name="temp_guest_send_choice_all_description">一封郵件包含當晚的 %1$d 個 QR Code。</string>
     <string name="temp_guest_send_choice_single">僅此人</string>
     <string name="temp_guest_send_choice_single_description">一個 QR Code，傳送到你現在輸入的電郵。</string>
-    <string name="temp_guest_scan_title">臨時嘉賓</string>
-    <string name="temp_guest_scan_already_used">入場已於 %1$s 使用</string>
-    <string name="temp_guest_scan_wrong_day">該名單不是今天的。</string>
     <string name="temp_guest_section_validated">已入場</string>
     <string name="temp_guest_validated_count">已確認 %1$d / %2$d</string>
     <string name="temp_guest_none_validated">今天還沒有人入場。</string>
@@ -2194,9 +1689,6 @@
     <string name="temp_guest_email_subject_default">您的來賓名單 QR 碼</string>
     <string name="temp_guest_email_content_before_default">您好！\n\n這是您來賓名單的 QR 碼。請分別轉發給相應的人員，或在入口出示。</string>
     <string name="temp_guest_email_content_after_default">每個碼僅限入場一次。回頭見！</string>
-    <string name="temp_guest_send_choice_message">該來賓名單包含多人。</string>
-    <string name="temp_guest_scan_venue">場地</string>
-    <string name="temp_guest_scan_no_access">該場地沒有特殊通行權限。</string>
     <string name="temp_guest_entry_validated_short">已入場</string>
     <string name="guest_form_create">建立表單</string>
     <string name="guest_form_create_title">藝人嘉賓名單表單</string>
@@ -2227,7 +1719,6 @@
     <string name="guest_form_prefill_email">預填電子郵件</string>
     <string name="guest_form_prefill_phone">預填緊急電話</string>
     <string name="guest_form_offered_access">可申請的通行權限</string>
-    <string name="guest_form_offered_access_hint">申請不保證通過——當晚由你們決定。</string>
     <string name="guest_form_access_max_requests">申請上限</string>
     <string name="guest_form_access_max_requests_hint">留空 = 無額外限制（仍受人數上限約束）。</string>
     <string name="guest_form_create_action">建立表單</string>
@@ -2238,7 +1729,6 @@
     <string name="guest_form_link_copied">已複製</string>
     <string name="guest_form_pending_title">待審核嘉賓名單</string>
     <string name="guest_form_pending_one">%1$s 已提交嘉賓名單</string>
-    <string name="guest_form_pending_many">%1$d 份嘉賓名單待處理</string>
     <string name="guest_form_pending_cta">點一下以審核</string>
     <string name="guest_form_review_title">審核 — %1$s</string>
     <string name="guest_form_review_response_hint">多次提交表單中的一筆回覆。接受或拒絕只關閉本筆。</string>
@@ -2250,7 +1740,6 @@
     <string name="guest_form_export">匯出表單網站</string>
     <string name="guest_form_export_done">壓縮檔已儲存。解壓後執行下方指令。</string>
     <string name="guest_form_export_android">發布需在電腦上完成。在桌面版 NoctuList 開啟本指南，匯出壓縮檔，然後從第 3 步繼續。</string>
-    <string name="guest_form_deploy_commands">npm install -g firebase-tools\nfirebase login\nfirebase deploy --only hosting --project YOUR_PROJECT_ID</string>
     <string name="firebase_tutorial_server_optional_status">之後，只要伺服器處理了第一次註冊或請求，設定 → 線上 → 公開網站 就會顯示「自動處理已開啟」。</string>
     <string name="guest_form_step1">1. 在設定 → Firebase → 選用功能中，開啟藝人嘉賓名單表單或志工入口網站。</string>
     <string name="guest_form_step2">2. 在電腦上點「匯出表單網站」，儲存並解壓。資料夾中須有 index.html 和 firebase.json。</string>
@@ -2285,7 +1774,6 @@
     <string name="guest_form_save_action">儲存變更</string>
     <string name="guest_form_management_title">嘉賓名單表單</string>
     <string name="guest_form_management_description">已開放的表單、待審核的回覆，以及過去 48 小時內關閉的表單。</string>
-    <string name="guest_form_manage">管理表單</string>
     <string name="guest_form_search_placeholder">搜尋藝人、活動或場地</string>
     <string name="guest_form_filter_open">開放</string>
     <string name="guest_form_filter_pending">待審核</string>
@@ -2378,12 +1866,10 @@
     <string name="portal_google_other">此網域未使用 Google Workspace</string>
     <string name="portal_google_not_found">找不到該網域</string>
     <string name="portal_google_error">無法驗證，請再試一次</string>
-    <string name="portal_google_enable">允許志工使用 Google 帳號登入</string>
     <string name="portal_google_needs_domain">至少新增一個網域，志工才能使用 Google 登入</string>
     <string name="portal_google_scope_all">所有 Google 帳號</string>
     <string name="portal_google_scope_internal">僅限協會 Google 帳號</string>
     <string name="portal_show_logo">顯示協會標誌</string>
-    <string name="portal_show_logo_hint">顯示在志工平台頂端的協會名稱旁邊。使用的是「設定 > 電子郵件」中設定的標誌。</string>
     <string name="volunteer_portal_qr_enabled">在志工空間顯示 QR 碼</string>
     <string name="certificate_enabled">志工服務證明</string>
     <string name="certificate_edit">編輯證明</string>
@@ -2485,8 +1971,6 @@
     <string name="certificate_too_large">證明太大，無法儲存（超過 400,000 個字元）。請使用更小的簽名圖片或更短的文字。</string>
     <string name="certificate_leave_unsaved">不儲存就離開？這裡的修改將會遺失。</string>
     <string name="certificate_leave">離開</string>
-    <string name="certificate_review_card_title">待審核的證明 (%1$d)</string>
-    <string name="certificate_review_requested_on">申請於 %1$s</string>
     <string name="certificate_review_period_value">%1$s 至 %2$s</string>
     <string name="certificate_review_sending">正在傳送</string>
     <string name="certificate_review_stuck">傳送卡住了</string>
@@ -2534,11 +2018,8 @@
     <string name="setup_google_redirects">已授權的重新導向 URI</string>
     <string name="setup_google_origins">已授權的 JavaScript 來源</string>
     <string name="setup_google_test">測試時，請使用在「設定 → 線上 → Google 登入」中允許的 Google 帳號登入 NoctuSpace。</string>
-    <string name="portal_add_choice_title">新增志工</string>
     <string name="portal_add_choice_fill">自行填寫資料</string>
-    <string name="portal_add_choice_fill_desc">現在填寫資料，可同時開通其入口網站存取。</string>
     <string name="portal_add_choice_link">傳送註冊表單</string>
-    <string name="portal_add_choice_link_desc">由志工自行填寫資料並設定密碼。</string>
     <string name="portal_signup_link_title">註冊表單</string>
     <string name="portal_signup_link_body">將此一次性連結傳送給新志工，7 天內有效。對方送出後，其資料會立即顯示在這裡。</string>
     <string name="portal_signup_link_creating">正在建立連結…</string>
@@ -2550,9 +2031,6 @@
     <string name="portal_create_access_toggle">建立志工入口網站帳號</string>
     <string name="portal_create_access_toggle_desc">系統會產生一組只顯示一次的密碼；志工也會收到一封電子郵件以設定自己的密碼。</string>
     <string name="portal_access_title">志工入口網站</string>
-    <string name="portal_access_status_none">未開通入口網站</string>
-    <string name="portal_access_status_pending">已開通，等待首次登入</string>
-    <string name="portal_access_status_active">已啟用</string>
     <string name="portal_access_create">開通存取</string>
     <string name="portal_access_reset">傳送重設密碼連結</string>
     <string name="portal_access_revoke">取消存取</string>
@@ -2564,7 +2042,6 @@
     <string name="portal_access_failed">無法開通入口網站存取（%1$s）。</string>
     <string name="portal_access_existing">%1$s 已有帳號。其下次登入時入口網站將開通。如需寄出設定新密碼的連結，請按下方按鈕。</string>
     <string name="portal_access_admin_note">管理員志工無法透過入口網站索取 QR 碼。</string>
-    <string name="portal_access_email_note">在此修改電子郵件不會變更登入地址。</string>
     <string name="portal_password_title">入口網站存取已開通</string>
     <string name="portal_password_body">請將此密碼交給 %1$s。密碼只會顯示一次，對方可在入口網站中修改。</string>
     <string name="portal_password_copy">複製</string>
@@ -2774,7 +2251,6 @@
     <string name="sync_online_site_not_published">網站尚未發佈</string>
     <string name="sync_online_processing_active">自動處理已啟用，上次執行 %1$s</string>
     <string name="sync_online_processing_inactive">自動處理未啟用</string>
-    <string name="sync_online_features_title">功能</string>
     <string name="sync_online_guest_forms">賓客名單表單</string>
     <string name="sync_online_billeterie_validates">售票處審核表單</string>
     <string name="sync_online_portal_validates">平台審核表單</string>
@@ -3034,7 +2510,6 @@
     <string name="sales_filter_status_all">全部</string>
     <string name="sales_filter_status_active">已啟用</string>
     <string name="sales_filter_status_inactive">已停用</string>
-    <string name="sales_filter_category_label">類別</string>
     <string name="sales_filter_uncategorized">無類別</string>
     <string name="sales_filter_venue_label">場地</string>
     <string name="sales_filter_more">更多篩選</string>
@@ -3083,7 +2558,6 @@
     <string name="guest_list_pdf_empty">目前設定下沒有人員</string>
     <string name="guest_list_pdf_name">姓名</string>
     <string name="guest_list_pdf_plus_ones">+1</string>
-    <string name="guest_list_pdf_type">類型</string>
     <string name="guest_list_pdf_remark">備註</string>
     <string name="guest_list_pdf_type_guest">賓客</string>
     <string name="guest_list_pdf_type_volunteer">志工</string>
@@ -3195,12 +2669,10 @@
     <string name="cloakroom_currently_lost">已遺失的卡片</string>
     <string name="cloakroom_choose_venue">選擇場地</string>
     <string name="cloakroom_no_cards_for_venue">此場地沒有卡片。請在 Admin、目錄與場地、寄物處中新增。</string>
-    <string name="cloakroom_settings_title">寄物處設定</string>
     <string name="cloakroom_setting_venue">場地</string>
     <string name="cloakroom_setting_sound">掃描提示音</string>
     <string name="cloakroom_setting_vibration">掃描震動</string>
     <string name="cloakroom_inventory">盤點</string>
-    <string name="cloakroom_inventory_progress">%1$d / %2$d</string>
     <string name="cloakroom_inventory_missing">缺少</string>
     <string name="cloakroom_inventory_lost_or_empty">已遺失或無卡片</string>
     <string name="cloakroom_inventory_unexpected">意外的卡片</string>
@@ -3208,7 +2680,6 @@
     <string name="cloakroom_inventory_finish_confirm">結束並清除此盤點？</string>
     <string name="cloakroom_management_title">寄物處</string>
     <string name="cloakroom_management_description">各場地的 NFC 卡片</string>
-    <string name="manage_cloakroom">管理卡片</string>
     <string name="cloakroom_assign_new_card">關聯新卡片</string>
     <string name="cloakroom_reject_loss">並未遺失</string>
     <string name="cloakroom_add_numbers">新增號碼</string>
@@ -3665,7 +3136,6 @@
     <string name="settings_child_venues">場地</string>
     <string name="settings_child_guest_forms">嘉賓名單表單</string>
     <string name="settings_child_site">公開網站</string>
-    <string name="settings_child_features">功能</string>
     <string name="settings_child_online_guests">訪客</string>
     <string name="settings_child_online_portal">NoctuSpace</string>
     <string name="settings_child_online_google">Google 登入</string>
@@ -4221,11 +3691,7 @@
     <string name="profile_entry_done">入場已驗證</string>
     <string name="profile_same_list">同一名單</string>
     <string name="profile_not_yet">尚未</string>
-    <string name="profile_contact_email">聯絡信箱</string>
-    <string name="profile_contact_phone">聯絡電話</string>
-    <string name="profile_list">名單</string>
     <string name="profile_discount">折扣</string>
-    <string name="profile_contact">聯絡</string>
     <string name="profile_card_remove_confirm">從資料中移除此卡？</string>
     <string name="profile_balance">餘額</string>
     <string name="profile_transfers">流水</string>
@@ -4327,11 +3793,7 @@
     <string name="gl_keep">保留</string>
     <string name="gl_menu_signup_link">傳送報名表</string>
     <string name="gl_history">歷史</string>
-    <string name="gl_rail_can_enter">可入場</string>
-    <string name="gl_rail_temporaries">臨時賓客</string>
-    <string name="gl_rail_entered">已入場的臨時賓客</string>
     <string name="gl_rail_entered_value">%1$d / %2$d</string>
-    <string name="gl_all_in">全部已入場</string>
     <string name="gl_rail_lists">當天名單</string>
     <string name="gl_rail_no_list">當天沒有名單。</string>
     <string name="gl_rail_live">此刻</string>
@@ -4363,7 +3825,6 @@
     <string name="dashboard_nothing_planned">暫無安排</string>
     <string name="dashboard_temporary_one">1 位臨時賓客</string>
     <string name="dashboard_temporary_other">%1$d 位臨時賓客</string>
-    <string name="dashboard_counter">計數器</string>
     <string name="dashboard_credits_week">最近 7 天已消費點數</string>
     <string name="dashboard_cash_card">現金和銀行卡</string>
     <string name="dashboard_credits_used">已消費點數</string>
@@ -4385,8 +3846,6 @@
     <string name="dashboard_go_to">跳至</string>
     <string name="dashboard_export_chart">匯出</string>
     <string name="dashboard_about_chart">關於此圖表</string>
-    <string name="dashboard_counter_add">增加一人</string>
-    <string name="dashboard_counter_remove">減少一人</string>
     <string name="dashboard_counter_reset">長按重設</string>
     <string name="dashboard_guest_list">賓客名單</string>
     <string name="dashboard_enlarge_chart">放大</string>
@@ -4402,13 +3861,10 @@
     <string name="dashboard_highest_purchase_empty">此時段沒有純點數消費</string>
     <string name="billetterie_chip_temporary">臨時嘉賓</string>
     <string name="billetterie_entry_tonight">允許入場</string>
-    <string name="billetterie_already_entered">已入場</string>
     <string name="billetterie_scan_next_in">掃描下一位 · %1$d 秒</string>
     <string name="billetterie_search_placeholder">沒有 QR 碼？搜尋姓名</string>
     <string name="billetterie_search_empty">沒有符合的人。</string>
-    <string name="billetterie_temp_entered_short">%1$d / %2$d 臨時</string>
     <string name="billetterie_stat_temp_entered">已入場臨時嘉賓</string>
-    <string name="billetterie_stat_on_list">名單上</string>
     <string name="billetterie_auto_return_title">自動返回掃描</string>
     <string name="billetterie_auto_return_description">顯示結果後自動回到掃描。觸碰螢幕即可停止。</string>
     <string name="billetterie_auto_return_never">從不</string>
@@ -4437,17 +3893,11 @@
     <string name="billetterie_no_entry_benefit">此人沒有入場權益</string>
     <string name="billetterie_scan_next">掃描下一位</string>
     <string name="billetterie_banner_not_yet">尚未入場</string>
-    <string name="billetterie_banner_validate_below">在下方確認入場</string>
     <string name="billetterie_banner_entered_at">已於 %1$s 入場</string>
     <string name="billetterie_banner_on_list">允許入場</string>
     <string name="billetterie_banner_unique">需使用單次入場</string>
     <string name="billetterie_banner_no_entry">無入場</string>
-    <string name="billetterie_fact_invitations">邀請</string>
-    <string name="billetterie_fact_none">無</string>
     <string name="billetterie_fact_discount">折扣</string>
-    <string name="billetterie_fact_list">名單</string>
-    <string name="billetterie_fact_rank">等級</string>
-    <string name="billetterie_fact_benefits">福利</string>
     <string name="billetterie_list_of">%1$s 名單</string>
     <string name="billetterie_filter_everyone">所有人</string>
     <string name="billetterie_filter_volunteers">志工</string>
@@ -4458,28 +3908,14 @@
     <string name="billetterie_col_venue">場地</string>
     <string name="billetterie_tonight">今天</string>
     <string name="billetterie_pick_person">選擇一個人查看如何處理。</string>
-    <string name="billetterie_all_venues">所有場地</string>
     <string name="billetterie_all_rooms">所有場地</string>
     <string name="billetterie_volunteer_rank">志工 · %1$s</string>
-    <string name="billetterie_counter_title">人數計數</string>
-    <string name="billetterie_counter_in_room">場內</string>
-    <string name="billetterie_counter_long_press">長按 ±10 人</string>
-    <string name="billetterie_counter_short">計數 · %1$s</string>
     <string name="billetterie_stat_volunteers">志工</string>
     <string name="billetterie_stat_permanent">常駐</string>
-    <string name="billetterie_without_plus_one">不含 +1</string>
-    <string name="billetterie_evening_until">%1$d 日晚場，至 %2$d 點</string>
-    <string name="billetterie_on_list_count">名單上 %1$d 人</string>
-    <string name="billetterie_search_tonight">搜尋姓名</string>
     <string name="billetterie_pos_subtitle">收銀</string>
-    <string name="billetterie_click_to_pause">點擊暫停</string>
-    <string name="billetterie_tap_to_pause">輕觸暫停</string>
-    <string name="billetterie_present_code">出示 QR 碼或卡片</string>
     <string name="billetterie_nfc_active">NFC 已開啟</string>
     <string name="billetterie_nfc_hint">將卡片靠近手機背面</string>
     <string name="billetterie_camera">攝影機</string>
-    <string name="billetterie_card_reader">讀卡機</string>
-    <string name="billetterie_pick_name_hint">選擇姓名：結果會像掃描後一樣開啟。</string>
     <string name="billetterie_unique_how_many">包括 %1$s 在內有幾人入場？</string>
     <string name="billetterie_unique_uses_plus">使用 1 次入場 +%1$d · 剩餘 %2$d</string>
     <string name="billetterie_unique_uses">使用 1 次入場 · 剩餘 %1$d</string>
@@ -4487,31 +3923,18 @@
     <string name="billetterie_unique_done_one">1 人 · 剩餘 %1$d 次單次入場</string>
     <string name="billetterie_chip_unique_one">1 次單次入場</string>
     <string name="billetterie_chip_uniques">%1$d 次單次入場</string>
-    <string name="billetterie_plus_one_unique">用單次入場帶 +1</string>
     <string name="billetterie_swipe_validate">滑動確認</string>
-    <string name="billetterie_validate_entry">確認入場</string>
     <string name="billetterie_search_the_name">搜尋姓名</string>
-    <string name="billetterie_fact_same_list">同一名單</string>
     <string name="billetterie_fact_entered_of">%1$d / %2$d 已入場</string>
-    <string name="billetterie_fact_date">日期</string>
-    <string name="billetterie_evening_view">今天概覽</string>
-    <string name="billetterie_camera_ready">攝影機就緒</string>
     <string name="billetterie_reader_connected">NFC 讀卡機已連接</string>
-    <string name="billetterie_synced">已同步</string>
     <string name="billetterie_scanner_subtitle">QR 碼、卡片或姓名</string>
-    <string name="billetterie_guestlist_subtitle">今天所有預計到場的人</string>
     <string name="billetterie_tonight_count">名單上 %1$d 人</string>
     <string name="billetterie_temp_entered_lower">臨時已入場</string>
     <string name="billetterie_on_list_lower">名單上</string>
     <string name="billetterie_volunteers_lower">志工</string>
     <string name="billetterie_permanent_lower">常駐</string>
-    <string name="billetterie_temp_short_label">臨時已入場</string>
     <string name="billetterie_on_list_tonight">在名單上</string>
-    <string name="billetterie_temps_entered_lower">臨時嘉賓已入場</string>
-    <string name="billetterie_unique_how_many_extra">%1$s 一共帶幾位同伴？</string>
     <string name="billetterie_unique_uses_n">使用 %1$d 次入場 · 剩餘 %2$d</string>
-    <string name="billetterie_fact_companions">同伴</string>
-    <string name="billetterie_companions_none">無</string>
     <string name="billetterie_companions_possible">可帶同伴 +%1$d</string>
     <string name="billetterie_people_count">%1$d 人</string>
     <string name="billetterie_internal_credits">內部點數</string>
@@ -4706,14 +4129,12 @@
     <string name="billetterie_banner_unique_at_friend">%1$s 入場，帶 1 位朋友</string>
     <string name="billetterie_banner_unique_at_friends">%1$s 入場，帶 %2$d 位朋友</string>
     <string name="billetterie_unique_left_one">剩餘 1 次單次入場</string>
-    <string name="billetterie_add_friend">+ 讓一位朋友入場</string>
     <string name="billetterie_friend_of">%1$s 的朋友 · %2$s</string>
     <string name="billetterie_swipe_enter_n">滑動讓 %1$d 人入場</string>
     <string name="billetterie_last_entries">最近入場</string>
     <string name="billetterie_no_entries_tonight">今天還沒有人入場</string>
     <string name="billetterie_entries_tonight_title">今天的入場</string>
     <string name="billetterie_entry_friend_of">%1$s 的朋友</string>
-    <string name="billetterie_of_list_entered">已入場，共 %1$d 人預計</string>
     <string name="billetterie_people_in_one">已入場</string>
     <string name="billetterie_people_in">已入場</string>
     <string name="stats_section_entries">入場</string>

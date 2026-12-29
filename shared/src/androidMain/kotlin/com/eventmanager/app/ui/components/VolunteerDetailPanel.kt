@@ -5,32 +5,23 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
@@ -41,14 +32,10 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.Base64
 import androidx.core.content.FileProvider
-import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
-import java.io.InputStream
 import com.eventmanager.app.data.models.*
 import com.eventmanager.app.data.remote.hasStoredProfilePhoto
-import com.eventmanager.app.data.remote.resolvedProfilePhotoPath
-import com.eventmanager.app.data.utils.DateTimeUtils
 import com.eventmanager.app.data.utils.VolunteerActivityManager
 import com.eventmanager.app.data.utils.getActivityStatusText
 import com.eventmanager.app.ui.utils.*
@@ -58,9 +45,7 @@ import com.eventmanager.app.utils.QRCodeUtils
 import com.eventmanager.app.R
 import java.text.SimpleDateFormat
 import java.util.*
-import com.eventmanager.app.utils.ValidationUtils
 import com.eventmanager.app.data.sync.formatDate
-import com.eventmanager.app.data.sync.formatDateTime
 import com.eventmanager.app.data.sync.settingsManagerFor
 import com.eventmanager.app.data.sync.SettingsManager
 import com.eventmanager.app.data.sync.GmailAuthService
@@ -73,15 +58,12 @@ import com.eventmanager.app.data.sync.tryLaunchGmailConsent
 import com.eventmanager.app.utils.DigitalWalletPassGenerator
 import android.widget.Toast
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.CoroutineScope
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import com.eventmanager.app.ui.components.admin.AdminDialog
 import com.eventmanager.app.ui.components.admin.AdminButtonKind
 import com.eventmanager.app.ui.components.admin.AdminTone
-import com.eventmanager.app.ui.components.admin.AdminFieldShape
-import com.eventmanager.app.ui.components.admin.adminTextFieldColors
 import androidx.compose.material.icons.outlined.Delete
 import com.eventmanager.app.ui.components.admin.AdminChoiceTile
 
@@ -807,218 +789,6 @@ actual fun VolunteerDetailPanel(
 }
 
 @Composable
-private fun PersonalInformationSection(
-    volunteer: Volunteer,
-    age: Int?,
-    isPhone: Boolean
-) {
-    val responsivePadding = if (isPhone) getPhonePortraitCardPadding() else getResponsiveCardPadding()
-    
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(if (isPhone) 12.dp else 16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
-    ) {
-        Column(
-            modifier = Modifier.padding(responsivePadding)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Person,
-                    contentDescription = null,
-                    modifier = Modifier.size(if (isPhone) 20.dp else 24.dp),
-                    tint = MaterialTheme.colorScheme.primary
-                )
-                
-                Text(
-                    text = getStringResource(R.string.personal_information),
-                    style = if (isPhone) getPhonePortraitTypography() else getResponsiveTitleTypography(),
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            }
-            
-            Spacer(modifier = Modifier.height(if (isPhone) 8.dp else 12.dp))
-            
-            // Name and abbreviation
-            InfoRow(
-                label = getStringResource(R.string.full_name),
-                value = volunteer.name,
-                isPhone = isPhone
-            )
-            
-            InfoRow(
-                label = getStringResource(R.string.abbreviation),
-                value = volunteer.lastNameAbbreviation,
-                isPhone = isPhone
-            )
-            
-            // Gender
-            InfoRow(
-                label = getStringResource(R.string.gender),
-                value = volunteer.gender?.let { gender ->
-                    when (gender) {
-                        Gender.FEMALE -> getStringResource(R.string.female)
-                        Gender.MALE -> getStringResource(R.string.male)
-                        Gender.NON_BINARY -> getStringResource(R.string.non_binary)
-                        Gender.OTHER -> getStringResource(R.string.other)
-                        Gender.PREFER_NOT_TO_DISCLOSE -> getStringResource(R.string.prefer_not_to_disclose)
-                    }
-                } ?: getStringResource(R.string.not_specified),
-                isPhone = isPhone
-            )
-            
-            // Birthday and age
-            if (volunteer.dateOfBirth.isNotEmpty()) {
-                InfoRow(
-                    label = getStringResource(R.string.birthday),
-                    value = formatBirthday(volunteer.dateOfBirth, LocalContext.current),
-                    isPhone = isPhone
-                )
-                
-                age?.let { calculatedAge ->
-                    InfoRow(
-                        label = getStringResource(R.string.age),
-                        value = getStringResource(R.string.years_old, calculatedAge),
-                        isPhone = isPhone
-                    )
-                }
-            }
-            
-            // Contact information
-            InfoRow(
-                label = getStringResource(R.string.email),
-                value = volunteer.email,
-                isPhone = isPhone
-            )
-            
-            InfoRow(
-                label = getStringResource(R.string.phone),
-                value = volunteer.phoneNumber,
-                isPhone = isPhone
-            )
-            
-            // NanoID - unique identifier with copy functionality
-            NanoIdInfoRow(
-                label = "NanoID",
-                value = volunteer.id,
-                isPhone = isPhone
-            )
-
-            NfcUidInfoRow(
-                uid = volunteer.nfcCardUid,
-                isPhone = isPhone
-            )
-        }
-    }
-}
-
-@Composable
-private fun VolunteerSpecificSection(
-    volunteer: Volunteer,
-    isActive: Boolean,
-    activityStatusText: String,
-    totalShifts: Int,
-    lastShiftDate: Long?,
-    isPhone: Boolean,
-    currentRank: VolunteerRank?
-) {
-    val responsivePadding = if (isPhone) getPhonePortraitCardPadding() else getResponsiveCardPadding()
-    
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(if (isPhone) 12.dp else 16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
-    ) {
-        Column(
-            modifier = Modifier.padding(responsivePadding)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Star,
-                    contentDescription = null,
-                    modifier = Modifier.size(if (isPhone) 20.dp else 24.dp),
-                    tint = MaterialTheme.colorScheme.primary
-                )
-                
-                Text(
-                    text = getStringResource(R.string.volunteer_information),
-                    style = if (isPhone) getPhonePortraitTypography() else getResponsiveTitleTypography(),
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            }
-            
-            Spacer(modifier = Modifier.height(if (isPhone) 8.dp else 12.dp))
-            
-            // Current rank
-            InfoRow(
-                label = getStringResource(R.string.current_rank),
-                value = currentRank?.let { getRankDisplayName(it) } ?: getStringResource(R.string.no_rank),
-                isPhone = isPhone
-            )
-            
-            // Activity status with color indicator
-            Row(
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = getStringResource(R.string.status),
-                    style = if (isPhone) getPhonePortraitBodyTypography() else getResponsiveBodyTypography(),
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                
-                Box(
-                    modifier = Modifier
-                        .size(8.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (isActive) Color(0xFF4CAF50) else Color(0xFF9E9E9E)
-                        )
-                )
-                
-                Spacer(modifier = Modifier.width(8.dp))
-                
-                Text(
-                    text = activityStatusText,
-                    style = if (isPhone) getPhonePortraitBodyTypography() else getResponsiveBodyTypography(),
-                    color = if (isActive) Color(0xFF4CAF50) else Color(0xFF9E9E9E),
-                    fontWeight = FontWeight.Medium
-                )
-            }
-            
-            // Total shifts
-            InfoRow(
-                label = getStringResource(R.string.total_shifts),
-                value = totalShifts.toString(),
-                isPhone = isPhone
-            )
-            
-            // Last shift date
-            lastShiftDate?.let { lastShift ->
-                InfoRow(
-                    label = getStringResource(R.string.last_shift),
-                    value = formatDateTime(lastShift, LocalContext.current),
-                    isPhone = isPhone
-                )
-            }
-        }
-    }
-}
-
-@Composable
 private fun ShiftHistorySection(
     jobs: List<Job>,
     isPhone: Boolean,
@@ -1385,18 +1155,6 @@ private fun calculateAge(dateOfBirth: String): Int? {
         age
     } catch (e: Exception) {
         null
-    }
-}
-
-private fun formatBirthday(dateOfBirth: String, context: android.content.Context): String {
-    if (dateOfBirth.isEmpty()) return "Not provided"
-    
-    return try {
-        val inputFormat = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
-        val date = inputFormat.parse(dateOfBirth) ?: return dateOfBirth
-        formatDate(date.time, context)
-    } catch (e: Exception) {
-        dateOfBirth // Return original if parsing fails
     }
 }
 

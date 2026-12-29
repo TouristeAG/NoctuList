@@ -487,9 +487,6 @@ fun CatalogFilterRow(modifier: Modifier = Modifier, content: @Composable RowScop
     )
 }
 
-/** Keeps the footer type readable at call sites. */
-typealias CatalogFooter = @Composable RowScope.() -> Unit
-
 /** One catalogue of the Catalogue settings page. */
 class CatalogHubEntry(
     val title: String,

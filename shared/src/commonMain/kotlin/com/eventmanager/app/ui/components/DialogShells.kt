@@ -49,9 +49,6 @@ fun phoneFractionDialogProperties(
     dismissOnClickOutside = dismissOnClickOutside,
 )
 
-fun formDialogProperties(isTabletDevice: Boolean, isDesktopPlatform: Boolean): DialogProperties =
-    DialogProperties(usePlatformDefaultWidth = !isTabletDevice && !isDesktopPlatform)
-
 fun fullScreenDialogProperties(): DialogProperties =
     DialogProperties(usePlatformDefaultWidth = false)
 

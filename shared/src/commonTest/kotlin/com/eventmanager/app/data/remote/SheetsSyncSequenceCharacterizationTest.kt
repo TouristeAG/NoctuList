@@ -96,10 +96,4 @@ class SheetsSyncSequenceCharacterizationTest {
         assertEquals(BackendType.SHEETS, BackendType.fromStorage(""))
         assertEquals(BackendType.FIREBASE, BackendType.fromStorage("firebase"))
     }
-
-    @Test
-    fun desktopSpikeDocumentsPullFallback() {
-        val spike = DesktopFirebaseSpike.probe()
-        assertTrue(spike.notes.contains("30s") || !spike.listenersAdequate)
-    }
 }

@@ -2,18 +2,6 @@ package com.eventmanager.app.ui.navigation
 
 import com.eventmanager.app.data.models.EnabledSpaces
 
-/**
- * Top-level app destinations shared between Android and desktop shells.
- */
-enum class AppRootDestination {
-    SetupWizard,
-    Welcome,
-    AdminAuth,
-    AdminSetup,
-    AdminMain,
-    Billeterie,
-}
-
 /** Onboarding gets index 6 so the stored indices 0..5 keep their meaning. */
 enum class AdminTab(val index: Int) {
     Dashboard(0),
@@ -71,10 +59,3 @@ enum class BilleterieSection {
     Settings
 }
 
-data class AppNavigationState(
-    val destination: AppRootDestination = AppRootDestination.Welcome,
-    val adminTab: AdminTab = AdminTab.Dashboard,
-    val billeterieSection: BilleterieSection = BilleterieSection.Home,
-    val showAdminAuth: Boolean = false,
-    val showAdminSetup: Boolean = false,
-)

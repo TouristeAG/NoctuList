@@ -57,45 +57,6 @@ data class ColorScheme(
 object ColorThemes {
     
     // Helper function to convert our ColorScheme to Material3 ColorScheme
-    private fun ColorScheme.toMaterial3ColorScheme(): androidx.compose.material3.ColorScheme {
-        return androidx.compose.material3.lightColorScheme(
-            primary = this.primary,
-            onPrimary = this.onPrimary,
-            primaryContainer = this.primaryContainer,
-            onPrimaryContainer = this.onPrimaryContainer,
-            secondary = this.secondary,
-            onSecondary = this.onSecondary,
-            secondaryContainer = this.secondaryContainer,
-            onSecondaryContainer = this.onSecondaryContainer,
-            tertiary = this.tertiary,
-            onTertiary = this.onTertiary,
-            tertiaryContainer = this.tertiaryContainer,
-            onTertiaryContainer = this.onTertiaryContainer,
-            error = this.error,
-            onError = this.onError,
-            errorContainer = this.errorContainer,
-            onErrorContainer = this.onErrorContainer,
-            background = this.background,
-            onBackground = this.onBackground,
-            surface = this.surface,
-            onSurface = this.onSurface,
-            surfaceVariant = this.surfaceVariant,
-            onSurfaceVariant = this.onSurfaceVariant,
-            outline = this.outline,
-            outlineVariant = this.outlineVariant,
-            scrim = this.scrim,
-            inverseSurface = this.inverseSurface,
-            inverseOnSurface = this.inverseOnSurface,
-            inversePrimary = this.inversePrimary,
-            surfaceDim = this.surfaceDim,
-            surfaceBright = this.surfaceBright,
-            surfaceContainerLowest = this.surfaceContainerLowest,
-            surfaceContainerLow = this.surfaceContainerLow,
-            surfaceContainer = this.surfaceContainer,
-            surfaceContainerHigh = this.surfaceContainerHigh,
-            surfaceContainerHighest = this.surfaceContainerHighest
-        )
-    }
     
     // System colors (default) - uses Material Design 3 dynamic colors
     val SYSTEM = ColorTheme(

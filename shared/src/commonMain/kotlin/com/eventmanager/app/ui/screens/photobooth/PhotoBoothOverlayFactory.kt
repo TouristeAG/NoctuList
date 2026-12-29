@@ -61,7 +61,6 @@ object PhotoBoothOverlayFactory {
     private val PNG_SIGNATURE = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
 
     // Enough of the file for a JPEG's frame header; 87384 base64 characters are 64 KiB.
-    private const val SNIFF_BYTES = 65_536
     private const val SNIFF_CHARS = 87_384
 
     /** What the first bytes of a picture say about its size. */

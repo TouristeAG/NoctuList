@@ -19,9 +19,7 @@ import com.eventmanager.app.resources.signup_review_refused
 import com.eventmanager.app.ui.components.settings.PillTone
 import com.eventmanager.app.ui.components.settings.pillColors
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -29,32 +27,19 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.EditNote
-import androidx.compose.material.icons.filled.GroupAdd
 import androidx.compose.material.icons.filled.Key
-import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.LinkOff
 import androidx.compose.material.icons.filled.LockReset
-import androidx.compose.material.icons.filled.QrCode2
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -70,36 +55,26 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.eventmanager.app.data.models.Guest
 import com.eventmanager.app.data.models.VenueEntity
 import com.eventmanager.app.data.models.Volunteer
 import com.eventmanager.app.data.sync.DateFormatUtils
 import com.eventmanager.app.platform.LocalPlatformContext
 import com.eventmanager.app.portal.DomainCheck
-import com.eventmanager.app.portal.PortalAccountMerger
 import com.eventmanager.app.portal.PortalGrantResult
 import com.eventmanager.app.portal.PortalHolder
 import com.eventmanager.app.portal.PortalHolderKind
 import com.eventmanager.app.portal.asPortalHolder
-import com.eventmanager.app.portal.isPermanentPortalGuest
 import com.eventmanager.app.portal.PortalServerStatus
 import com.eventmanager.app.portal.SignupFormState
 import com.eventmanager.app.portal.VolunteerSignupForm
 import com.eventmanager.app.resources.Res
-import com.eventmanager.app.resources.portal_access_address_conflict
-import com.eventmanager.app.resources.portal_invites_manage
-import com.eventmanager.app.resources.guest_list_access_manage
 import com.eventmanager.app.resources.cancel
 import com.eventmanager.app.resources.close
 import com.eventmanager.app.resources.edit
@@ -118,38 +93,18 @@ import com.eventmanager.app.resources.portal_access_google_err_save
 import com.eventmanager.app.resources.portal_access_google_remove_title
 import com.eventmanager.app.resources.portal_access_google_remove_body
 import com.eventmanager.app.resources.portal_access_admin_note
-import com.eventmanager.app.resources.portal_access_create
-import com.eventmanager.app.resources.portal_access_email_note
 import com.eventmanager.app.resources.portal_access_existing
 import com.eventmanager.app.resources.portal_access_failed
 import com.eventmanager.app.resources.portal_access_no_email
 import com.eventmanager.app.resources.portal_access_reset
 import com.eventmanager.app.resources.portal_access_reset_failed
 import com.eventmanager.app.resources.portal_access_reset_sent
-import com.eventmanager.app.resources.portal_access_revoke
-import com.eventmanager.app.resources.portal_access_revoke_confirm_body
-import com.eventmanager.app.resources.portal_access_revoke_confirm_title
-import com.eventmanager.app.resources.portal_access_status_active
-import com.eventmanager.app.resources.portal_access_status_none
-import com.eventmanager.app.resources.portal_access_status_pending
 import com.eventmanager.app.resources.portal_access_title
-import com.eventmanager.app.resources.portal_add_choice_fill
-import com.eventmanager.app.resources.portal_add_choice_fill_desc
-import com.eventmanager.app.resources.portal_add_choice_link
-import com.eventmanager.app.resources.portal_add_choice_link_desc
-import com.eventmanager.app.resources.portal_add_choice_title
 import com.eventmanager.app.resources.portal_create_access_toggle
 import com.eventmanager.app.resources.portal_create_access_toggle_desc
 import com.eventmanager.app.resources.portal_google_error
-import com.eventmanager.app.resources.portal_google_needs_domain
-import com.eventmanager.app.resources.portal_show_logo
-import com.eventmanager.app.resources.portal_show_logo_hint
-import com.eventmanager.app.resources.volunteer_portal_qr_enabled
 import com.eventmanager.app.resources.portal_google_not_found
 import com.eventmanager.app.resources.portal_google_other
-import com.eventmanager.app.resources.portal_google_title
-import com.eventmanager.app.resources.portal_google_scope_all
-import com.eventmanager.app.resources.portal_google_scope_internal
 import com.eventmanager.app.resources.portal_access_google_title_any
 import com.eventmanager.app.resources.portal_access_google_err_same_as_email_any
 import com.eventmanager.app.resources.portal_password_body
@@ -165,7 +120,6 @@ import com.eventmanager.app.resources.portal_signup_link_failed
 import com.eventmanager.app.resources.portal_signup_link_received
 import com.eventmanager.app.resources.portal_signup_link_title
 import com.eventmanager.app.resources.portal_signup_link_waiting
-import com.eventmanager.app.resources.portal_working
 import com.eventmanager.app.resources.portal_guest_access_title
 import com.eventmanager.app.resources.portal_guest_access_no_email
 import com.eventmanager.app.resources.portal_guest_access_admin_note
@@ -186,9 +140,7 @@ import com.eventmanager.app.ui.components.admin.AdminDialog
 import com.eventmanager.app.ui.components.admin.AdminButtonKind
 import com.eventmanager.app.ui.components.admin.AdminFieldShape
 import com.eventmanager.app.ui.components.admin.adminTextFieldColors
-import com.eventmanager.app.ui.components.admin.AdminChoiceTile
 import com.eventmanager.app.ui.components.admin.AdminTone
-import com.eventmanager.app.ui.components.admin.adminEntrance
 import androidx.compose.material.icons.outlined.Delete
 
 private const val SIGNUP_POLL_MS = 4_000L
@@ -728,180 +680,6 @@ fun GuestPortalAutoGrantHost(viewModel: EventManagerViewModel?) {
     val pending by viewModel.guestPortalAutoGrant.collectAsState()
     pending?.let { (guest, result) ->
         PortalGrantResultDialog(viewModel, guest, result, onDismiss = { viewModel.consumeGuestPortalAutoGrant() })
-    }
-}
-
-/** "Portal access" card on a volunteer profile: status and admin actions. */
-@Composable
-fun VolunteerPortalAccessCard(
-    viewModel: EventManagerViewModel?,
-    volunteer: Volunteer,
-    modifier: Modifier = Modifier,
-) {
-    if (viewModel == null || !rememberVolunteerPortalEnabled(viewModel)) return
-    PortalAccessCard(viewModel, viewModel.portalAccessActions(volunteer), modifier)
-}
-
-/** Same card on a permanent guest, while the guest space is on. */
-@Composable
-fun GuestPortalAccessCard(
-    viewModel: EventManagerViewModel?,
-    guest: Guest,
-    modifier: Modifier = Modifier,
-) {
-    if (viewModel == null || !rememberVolunteerPortalEnabled(viewModel)) return
-    val guestSpaceOn by viewModel.guestPortalEnabled.collectAsState()
-    if (!guestSpaceOn || !guest.isPermanentPortalGuest) return
-    PortalAccessCard(viewModel, viewModel.portalAccessActions(guest), modifier)
-}
-
-@Composable
-private fun PortalAccessCard(
-    viewModel: EventManagerViewModel,
-    actions: PortalAccessActions,
-    modifier: Modifier = Modifier,
-) {
-    val holder = actions.holder
-    val texts = portalHolderTexts(holder.kind)
-    val scope = rememberCoroutineScope()
-    var busy by remember { mutableStateOf(false) }
-    var grantResult by remember { mutableStateOf<PortalGrantResult?>(null) }
-    var confirmRevoke by remember { mutableStateOf(false) }
-    var manageInvites by remember { mutableStateOf(false) }
-    var manageGuestList by remember { mutableStateOf(false) }
-    val googleEnabled by viewModel.volunteerPortalGoogleEnabled.collectAsState()
-
-    val (statusText, statusColor) = when {
-        !holder.portalEnabled -> stringResource(Res.string.portal_access_status_none) to MaterialTheme.colorScheme.onSurfaceVariant
-        holder.portalUid.isBlank() -> stringResource(Res.string.portal_access_status_pending) to MaterialTheme.colorScheme.tertiary
-        else -> stringResource(Res.string.portal_access_status_active) to Color(0xFF2E7D4F)
-    }
-
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-    ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Default.Language, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Text(texts.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.size(8.dp).clip(CircleShape).background(statusColor))
-                Text(statusText, style = MaterialTheme.typography.bodyMedium, color = statusColor, fontWeight = FontWeight.Medium)
-            }
-            val conflicts by viewModel.portalAddressConflicts.collectAsState()
-            if (PortalAccountMerger.addressesOf(holder).any { it in conflicts }) {
-                Text(stringResource(Res.string.portal_access_address_conflict), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-            }
-            if (holder.isAdmin && holder.portalEnabled) {
-                Text(texts.adminNote, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            if (holder.portalEnabled && holder.portalUid.isNotBlank()) {
-                Text(stringResource(Res.string.portal_access_email_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            if (busy) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                    Text(stringResource(Res.string.portal_working), style = MaterialTheme.typography.bodySmall)
-                }
-            }
-            if (!holder.portalEnabled) {
-                if (holder.email.isBlank()) {
-                    Text(texts.noEmail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                }
-                OutlinedButton(
-                    onClick = {
-                        busy = true
-                        scope.launch {
-                            grantResult = actions.grant()
-                            busy = false
-                        }
-                    },
-                    enabled = !busy && holder.email.isNotBlank(),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Icon(Icons.Default.Key, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(Res.string.portal_access_create))
-                }
-            } else {
-                PortalResetLinkButton(
-                    email = holder.email,
-                    send = actions.sendReset,
-                    enabled = !busy,
-                    onBusyChange = { busy = it },
-                )
-                if (googleEnabled) PortalGoogleAccountRow(viewModel, actions, texts)
-                if (holder.portalUid.isNotBlank() && rememberGuestFormsEnabled(viewModel)) {
-                    OutlinedButton(onClick = { manageInvites = true }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-                        Icon(Icons.Default.GroupAdd, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(stringResource(Res.string.portal_invites_manage))
-                    }
-                }
-                if (holder.portalUid.isNotBlank()) {
-                    OutlinedButton(onClick = { manageGuestList = true }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-                        Icon(Icons.Default.GroupAdd, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(stringResource(Res.string.guest_list_access_manage))
-                    }
-                }
-                OutlinedButton(
-                    onClick = { confirmRevoke = true },
-                    enabled = !busy,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                ) {
-                    Icon(Icons.Default.LinkOff, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(Res.string.portal_access_revoke))
-                }
-            }
-        }
-    }
-
-    if (manageGuestList) {
-        GuestListGrantsDialog(viewModel, holder, onDismiss = { manageGuestList = false })
-    }
-    if (manageInvites) {
-        PortalInvitesDialog(viewModel, holder.email.trim(), holder.portalUid, onDismiss = { manageInvites = false })
-    }
-
-    grantResult?.let { result ->
-        PortalGrantResultDialog(
-            viewModel = viewModel,
-            name = actions.name,
-            email = holder.email,
-            result = result,
-            sendReset = actions.sendReset,
-            onDismiss = { grantResult = null },
-        )
-    }
-    if (confirmRevoke) {
-        AdminDialog(
-            onDismissRequest = { confirmRevoke = false },
-            title = stringResource(Res.string.portal_access_revoke_confirm_title),
-            icon = Icons.Outlined.Delete,
-            iconTone = AdminTone.Danger,
-            actions = {
-                CancelAction(text = stringResource(Res.string.cancel))
-                Action(text = stringResource(Res.string.portal_access_revoke), onClick = {
-                    close {
-                        confirmRevoke = false
-                        busy = true
-                        scope.launch {
-                            actions.revoke()
-                            busy = false
-                        }
-                    }
-                }, kind = AdminButtonKind.Danger)
-            },
-        ) {
-            Text(stringResource(Res.string.portal_access_revoke_confirm_body, actions.name))
-        }
     }
 }
 

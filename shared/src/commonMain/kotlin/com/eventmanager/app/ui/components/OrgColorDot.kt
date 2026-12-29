@@ -1,13 +1,9 @@
 package com.eventmanager.app.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,38 +32,3 @@ fun OrgColorDot(
     )
 }
 
-@Composable
-fun OrgColorDots(
-    orgIds: List<String>,
-    viewModel: EventManagerViewModel,
-    modifier: Modifier = Modifier,
-    size: Dp = 8.dp,
-) {
-    val distinct = orgIds.filter { it.isNotBlank() }.distinct()
-    if (distinct.isEmpty()) return
-    Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-        distinct.forEach { orgId ->
-            OrgColorDot(orgId = orgId, viewModel = viewModel, size = size)
-        }
-    }
-}
-
-@Composable
-fun OrgColorDotLabel(
-    orgId: String,
-    viewModel: EventManagerViewModel,
-    modifier: Modifier = Modifier,
-) {
-    if (orgId.isBlank()) return
-    Row(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        OrgColorDot(orgId = orgId, viewModel = viewModel)
-        Text(
-            text = orgId,
-            style = MaterialTheme.typography.labelSmall,
-            maxLines = 1,
-        )
-    }
-}

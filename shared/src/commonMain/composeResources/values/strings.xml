@@ -5,9 +5,7 @@
     
     <!-- Settings Screen -->
     <string name="settings_title">Settings &amp; Configuration</string>
-    <string name="settings_subtitle">Configure Google Sheets synchronization and app settings</string>
     <string name="settings_logout">Log out</string>
-    <string name="settings_logout_description">Return to the welcome screen. You will need to sign in again as admin to access management features.</string>
 
     <!-- Google Sheets Configuration -->
     <string name="view_setup_instructions">View Setup Instructions</string>
@@ -18,31 +16,15 @@
     <string name="shifts_sheet_label">Shifts Sheet</string>
     <string name="volunteer_guest_list_sheet_label">Volunteer Guest List Sheet</string>
     <!-- Read-only banner written to the volunteer benefit guest list Google Sheet (K1:M5, K6:M6); language follows app setting -->
-    <string name="volunteer_guest_sheet_banner_title">DO NOT EDIT — Volunteer benefit guest list (read-only)</string>
-    <string name="volunteer_guest_sheet_banner_l2">Do not modify this sheet.</string>
-    <string name="volunteer_guest_sheet_banner_l3">Changes made here are not saved by the app.</string>
-    <string name="volunteer_guest_sheet_banner_l4">This tab only lists volunteers who currently have guest-list benefits from the app.</string>
-    <string name="volunteer_guest_sheet_banner_l5">The app refreshes this tab—if the app is not used, it is no longer up to date.</string>
-    <string name="volunteer_guest_sheet_last_updated">Last updated: %1$s</string>
     <!-- Epoch helper panel written to Google Sheets (formulas + titles); language follows app setting -->
-    <string name="sheet_epoch_calc_title_ms_to_date">Timestamp (ms) → date/time</string>
-    <string name="sheet_epoch_calc_title_date_to_ms">Date/time → timestamp (ms)</string>
-    <string name="sheet_epoch_calc_hint_ms">Type epoch ms here (e.g. 1776711088094)</string>
-    <string name="sheet_epoch_calc_hint_datetime">Pick or type a date/time cell</string>
     <string name="temp_guest_list_sheet_label">Temp Guest List Sheet</string>
     <string name="settings_sheet_label">Settings Sheet</string>
     <string name="shift_types_sheet_label">Shift Types Sheet</string>
     <string name="venues_sheet_label">Venues Sheet</string>
-    <string name="admin_label">Admin</string>
-    <string name="admin_yes">Yes</string>
-    <string name="admin_no">No</string>
-    <string name="test_connection">Test Connection</string>
     
     <!-- Service Account Configuration -->
     <string name="service_account_key_found">Service Account Key Found</string>
     <string name="service_account_key_required">Service Account Key Required</string>
-    <string name="email_label">Email: %1$s</string>
-    <string name="project_label">Project: %1$s</string>
     <string name="email_colon">Email: %1$s</string>
     <string name="project_colon">Project: %1$s</string>
     <string name="upload_key_description">Upload your Google Service Account JSON key file</string>
@@ -54,23 +36,14 @@
     <string name="test_sync_status">Test Sync Status</string>
     <string name="sync_status_dialog_title">Synchronisation Status</string>
     <string name="sync_status_configured">Google Sheets is configured and ready for sync</string>
-    <string name="sync_status_not_configured">Google Sheets is not configured. Please check your settings.</string>
-    <string name="sync_status_error">Error testing sync status: %1$s</string>
     <string name="manual_sync_now">Manual Sync Now</string>
     <string name="view_active_volunteers">View Active Volunteers</string>
     <string name="cleanup_inactive_volunteers">Cleanup Inactive Volunteers</string>
-    <string name="cleanup_choose_duration">Choose how long volunteers must be inactive to be deleted:</string>
     <string name="cleanup_inactive_for">Inactive for:</string>
     <string name="cleanup_years_value">%1$d years</string>
-    <string name="cleanup_hide_preview">Hide Preview</string>
-    <string name="cleanup_preview_to_delete">Preview Volunteers to Delete (%1$d)</string>
-    <string name="cleanup_volunteers_to_be_deleted">Volunteers to be deleted:</string>
     <string name="cleanup_no_volunteers_found">No volunteers found that have been inactive for %1$d years or more.</string>
     
     <!-- Advanced Settings -->
-    <string name="advanced_settings_title">Advanced Settings</string>
-    <string name="show_advanced_settings">Show Advanced Settings</string>
-    <string name="hide_advanced_settings">Hide Advanced Settings</string>
     <string name="debug_mode_title">Debug Mode</string>
     <string name="debug_mode_description">Enable detailed logging for troubleshooting</string>
     <string name="debug_logs_title">Debug Logs</string>
@@ -127,8 +100,6 @@
     <string name="uninstall_data_confirm_message">This permanently deletes every file NoctuList has written on this device — database, settings, authentication tokens, and credentials — then quits the app. The application itself is not uninstalled. This cannot be undone.</string>
     <string name="uninstall_data_confirm_button">Delete everything &amp; quit</string>
     <string name="uninstall_data_in_progress">Removing data…</string>
-    <string name="check_for_updates">Check for updates</string>
-    <string name="update_available_title">Update available: %1$s</string>
     <string name="update_required_message">A newer version of this app is required to continue. Please update to the latest version.</string>
     <string name="update_available_message">A newer version of this app is available. Would you like to update now?</string>
     <string name="update_now">Update now</string>
@@ -153,13 +124,6 @@
     <string name="install_update">Install update</string>
     <string name="download_error_title">Download failed</string>
     <string name="download_error_message">Could not download update: %1$s</string>
-    <string name="change_update_sources">Change update sources</string>
-    <string name="update_sources_title">Update Sources</string>
-    <string name="update_sources_warning">The GitHub URL must point to a valid version.json file for update checks to work. Only modify these settings if you know what you are doing.</string>
-    <string name="update_sources_github_label">GitHub Manifest URL</string>
-    <string name="update_sources_store_label">App Store URL (Fallback)</string>
-    <string name="update_sources_reset">Reset to default</string>
-    <string name="update_sources_custom_url">Custom URL</string>
 
     <!-- Language Settings -->
     <string name="language_title">Language</string>
@@ -189,15 +153,10 @@
     <string name="color_theme_neutral_purple">Purple</string>
     <string name="color_theme_rich_brown">Brown</string>
     <string name="color_theme_sunset_mist">Mist</string>
-    <string name="color_theme_feminist_violet">Violet</string>
     <string name="color_theme_custom">Custom</string>
     <string name="color_theme_customize">Customize custom theme</string>
     
     <!-- Restart Dialog -->
-    <string name="restart_required_title">Restart Required</string>
-    <string name="restart_required_message">The color theme has been changed. Please restart the app to see the new theme applied.</string>
-    <string name="restart_now">Restart Now</string>
-    <string name="restart_later">Later</string>
     
     <!-- UI Size Settings -->
     <string name="resolution_scale_title">Resolution Scale</string>
@@ -226,32 +185,19 @@
     <string name="scroll_behavior_sticky_filters_description">The filters bar stays fixed at the top once it reaches the top of the screen, while the title and add button scroll away.</string>
 
     <!-- Shift Type Management -->
-    <string name="shift_type_management_title">Shift Type Management</string>
     <string name="shift_type_management_description">Configure shift types and their rank eligibility</string>
-    <string name="manage_shift_types">Manage Shift Types</string>
     <string name="shift_types_title">Shift Types</string>
     <string name="add_shift_type">Add Shift Type</string>
     <string name="search_shift_types_placeholder">Search shift types...</string>
     <string name="filter_shift_types">Shift Types</string>
     <string name="filter_orion_types">{orion|Orion} Types</string>
-    <string name="shift_types_count">%1$d of %2$d shift types</string>
     <string name="shift_job">Shift Job</string>
     <string name="orion_job">{orion|Orion} Job</string>
     <string name="requires_time">Requires Time</string>
     <string name="stellar_benefits">{stellar|Stellar} Benefits</string>
     <string name="manual_rewards">Manual Rewards</string>
-    <string name="manual_rewards_details">Manual Rewards Details</string>
-    <string name="days_n">%1$d days</string>
-    <string name="free_drinks_n">%1$d free drinks</string>
-    <string name="bar_discount_n">%1$d% discount</string>
-    <string name="manual_discount_n">%1$d% discount</string>
-    <string name="invites_n">%1$d invites</string>
-    <string name="no_rewards_configured">No rewards configured</string>
     <!-- Shift Type Dialog -->
-    <string name="add_shift_type_title_compact">Add Shift Type</string>
     <string name="add_shift_type_title_full">Add New Shift Type</string>
-    <string name="edit_shift_type_title_compact">Edit Shift Type</string>
-    <string name="edit_shift_type_title_full">Edit Shift Type Configuration</string>
     <string name="shift_type_name_label">Shift Type Name</string>
     <string name="shift_type_name_placeholder">e.g., Bar Staff</string>
     <string name="description_label">Description</string>
@@ -265,29 +211,22 @@
     <string name="orion_job_label">{orion|Orion} Job (Committee / Coordination)</string>
     <string name="requires_shift_time_label">Ask if the person can enjoy the evening</string>
     <string name="duration_days_label">Duration (days)</string>
-    <string name="free_drinks_label">Free Drinks</string>
     <string name="manual_account_credit_label">Account credit (CHF)</string>
     <string name="manual_account_credit_helper">Credited to the account of the person who works this shift, on the day the shift is done.</string>
-    <string name="manual_account_credit_summary">%1$s CHF on the account</string>
     <string name="bar_discount_percent_label">Discount (%)</string>
     <string name="manual_discount_percent_label">Discount (%)</string>
     <string name="free_entry_label">Free Entry</string>
-    <string name="number_of_invites_label">Number of Invites</string>
     <string name="duration_invites_label">Accompanying guests during the duration</string>
     <string name="duration_invites_helper">Extra people this volunteer can bring in, starting on the shift day and for the number of days above. Shown at the door.</string>
     <string name="future_single_use_entries_label">Future event entries (single use)</string>
     <string name="future_entry_invites_label">Invites per future entry (friends)</string>
     <string name="future_entry_invites_helper">Used for the &quot;+n inv.&quot; shown on future single-use entries.</string>
-    <string name="future_single_use_entries_with_invites_summary">Future single-use entries: %1$d (+%2$d inv.)</string>
-    <string name="future_event_entries_remaining_n">🎟️ %1$d Future event entries (single use)</string>
     <string name="future_entry_remaining_with_invites">🎟️ %1$d entry left (%2$s)</string>
     <string name="future_entries_remaining_with_invites">🎟️ %1$d entries left (%2$s)</string>
     <string name="future_entry_solo">🎟️ %1$d entry left (solo)</string>
     <string name="future_entries_solo">🎟️ %1$d entries left (solo)</string>
     <string name="other_notes_label">Other Notes</string>
     <string name="other_notes_placeholder">Additional notes…</string>
-    <string name="update_shift_type">Update Shift Type</string>
-    <string name="stellar_benefits_info_title">Perks cheat sheet</string>
     <string name="benefits_help_dialog_title">Perks cheat sheet</string>
     <string name="benefits_help_dialog_subtitle">Collectif Nocturne · 2026-27</string>
     <string name="benefits_help_intro">Match the shift to what actually happened. {stellar|Stellar} = auto; Manual = you type it.</string>
@@ -335,26 +274,18 @@
     <string name="nova_type_graphic_designer_association">Graphic designer (for association)</string>
 
     <!-- Venue Management -->
-    <string name="venue_management_title">Venue Management</string>
     <string name="venue_management_description">Configure venues and their settings</string>
-    <string name="manage_venues">Manage Venues</string>
     <string name="venues_title">Venues</string>
     <string name="add_venue">Add Venue</string>
     <string name="sales_items_sheet_label">Sales Items Sheet</string>
-    <string name="sales_items_management_title">Sales Items Management</string>
     <string name="sales_items_management_description">Configure sales items synced from Google Sheets</string>
-    <string name="manage_sales_items">Manage Sales Items</string>
     <string name="sales_items_title">Sales Items</string>
     <string name="add_sales_item">Add Sales Item</string>
-    <string name="edit_sales_item">Edit Sales Item</string>
-    <string name="sales_update_item">Update Sales Item</string>
     <string name="search_sales_items_placeholder">Search sales items...</string>
-    <string name="sales_items_count">Sales items: %1$d/%2$d</string>
     <string name="sales_price_label">Price (CHF)</string>
     <string name="sales_discount_label">Discount applies</string>
     <string name="sales_required_rank_label">Minimal required rank</string>
     <string name="sales_rank_none_required">No rank needed</string>
-    <string name="sales_item_summary_line">CHF %1$.2f • Discount: %2$s • Min rank: %3$s</string>
     <string name="sales_categories_label">Categories</string>
     <string name="sales_subcategory_label">Sub-category</string>
     <string name="sales_subcategory_hint">Refine a category, for example Alcohol or Deposits inside Bar.</string>
@@ -373,7 +304,6 @@
     <string name="pos_deposit_return_blocked_limit">“%1$s” refused: only %2$d can be given back — that is how many this account bought in the last 24 hours.</string>
     <string name="pos_sale_refused">Sale refused</string>
     <string name="pos_sale_refused_back_to_cart">Back to the cart</string>
-    <string name="sales_emoji_label">Emoji</string>
     <string name="sales_category_merch">Merch</string>
     <string name="sales_category_entry">Entry</string>
     <string name="sales_category_bar">Bar</string>
@@ -386,12 +316,9 @@
     <string name="recent_transfers_label">Recent transfers</string>
     <string name="show_all_transfers">Show all transfers</string>
     <string name="show_fewer_transfers">Show fewer transfers</string>
-    <string name="adjust_account_button">Adjust account</string>
-    <string name="adjust_account_title">Adjust account balance</string>
     <string name="account_add_money">Add money</string>
     <string name="account_remove_money">Remove money</string>
     <string name="amount_label">Amount</string>
-    <string name="note_label">Note</string>
     <string name="continue_label">Continue</string>
     <string name="manual_adjustment_default_note">Manual adjustment</string>
     <string name="currency_setting_label">Currency</string>
@@ -408,41 +335,27 @@
     <string name="photobooth_background_animation_description">Choose a background animation for the PhotoBooth screens only</string>
     <string name="pos_background_animation_title">POS background</string>
     <string name="pos_background_animation_description">Choose a background animation for POS screens only</string>
-    <string name="pos_scan_customer">Scan card or QR code</string>
     <string name="pos_category_all">All</string>
     <string name="pos_manual_amount">Manual amount</string>
     <string name="pos_cart_title">Cart</string>
     <string name="pos_validate_sale">Validate sale</string>
     <string name="pos_sale_processing">Processing sale…</string>
     <string name="pos_sale_success">Sale complete!</string>
-    <string name="pos_sale_remaining_credit">Remaining credit: %1$s</string>
     <string name="pos_remaining_credit_label">Remaining credit</string>
     <string name="pos_sale_next">Next</string>
     <string name="pos_sale_next_hint">Scan the next card</string>
     <string name="pos_sale_next_shortcut">Enter ↵</string>
-    <string name="pos_insufficient_funds">Not enough credit</string>
-    <string name="pos_cash_payment_title">Not enough credit</string>
-    <string name="pos_cash_payment_message">The account covers %1$s. Pay %2$s in cash or card to complete the sale?</string>
-    <string name="pos_cash_payment_credit_covers">The account covers %1$s.</string>
     <string name="pos_cash_payment_due_label">Pay in cash or card</string>
-    <string name="pos_cash_payment_bar_discount_applied">Discount -%1$d\u0025 applied to the difference</string>
     <string name="pos_cash_payment_confirm">Pay and validate</string>
-    <string name="pos_cash_payment_cancel">Cancel sale</string>
     <string name="pos_pay_cash_card">Pay %1$s in cash or card</string>
-    <string name="pos_customer_balance">Balance: %1$s</string>
     <string name="pos_total">Total: %1$s</string>
     <string name="pos_clear_cart">Clear</string>
     <string name="pos_use_qr">Use QR code</string>
     <string name="pos_manual_default_label">Manual</string>
-    <string name="pos_step_scan">Scan card</string>
-    <string name="pos_step_add">Add items</string>
-    <string name="pos_step_validate">Validate</string>
     <string name="pos_waiting_card">Hold card on reader</string>
-    <string name="pos_reader_active">Reader active</string>
     <string name="pos_reader_not_connected">No reader connected</string>
     <string name="pos_reader_waiting">Waiting for card</string>
     <string name="pos_unknown_card">Card not recognized</string>
-    <string name="pos_customer_recognized">%1$s recognized</string>
     <string name="pos_clear_customer">Change profile</string>
     <string name="pos_profile_switch_title">Switch profile?</string>
     <string name="pos_profile_switch_message">%1$s was scanned, but the order in progress is for %2$s.</string>
@@ -453,7 +366,6 @@
     <string name="pos_bar_discount_badge">%1$d\u0025 discount</string>
     <string name="pos_bar_discount_at_bar">discount</string>
     <string name="pos_bar_discount_cash_hint">On cash or card payment</string>
-    <string name="pos_scan_next">Scan the next card</string>
     <string name="pos_cart_empty">Cart is empty — tap products to add</string>
     <string name="pos_select_customer_first">Scan a profile first</string>
     <string name="pos_customer_guest_label">Guest</string>
@@ -485,18 +397,13 @@
     <string name="account_credit_tooltip">Add credit</string>
     <string name="account_debit_tooltip">Remove credit</string>
     <string name="search_venues_placeholder">Search venues...</string>
-    <string name="venues_count">%1$d of %2$d venues</string>
     <string name="venue_name">Venue Name</string>
     <string name="venue_description">Description</string>
     <string name="venue_active">Active</string>
-    <string name="venue_inactive">Inactive</string>
-    <string name="update_venue">Update Venue</string>
     <string name="venue_name_placeholder">e.g., Groove</string>
     <string name="venue_description_placeholder">Optional description</string>
     <string name="add_new_venue">Add New Venue</string>
-    <string name="edit_venue_configuration">Edit Venue Configuration</string>
     <string name="venue_all">ALL</string>
-    <string name="venue_both">ALL</string>
 
     <!-- Temporary Guest List -->
     <string name="temp_guest_artist_label">Name (artist, institution, friends…)</string>
@@ -505,8 +412,6 @@
     <string name="temp_guest_chip_label">Temp</string>
     <string name="temp_guest_timeline_button">Today · Future · History</string>
     <string name="temp_guest_timeline_title">Today · Future · History</string>
-    <string name="temp_guest_tab_temp">Temporary</string>
-    <string name="temp_guest_tab_volunteer">Volunteer</string>
     <string name="temp_guest_none_volunteers">No volunteers for this filter.</string>
     <string name="temp_guest_subsection_volunteers">Volunteers</string>
     <string name="temp_guest_none_remaining">Everyone on today's list has entered.</string>
@@ -516,7 +421,6 @@
     <string name="temp_guest_tab_history">History</string>
     <string name="temp_guest_tab_future">Future</string>
     <string name="temp_guest_tab_tonight">Today</string>
-    <string name="temp_guest_range_label">Range</string>
     <string name="temp_guest_range_three_days">+/- 3 days</string>
     <string name="temp_guest_range_three_days_short">±3d</string>
     <string name="temp_guest_range_one_week">1 week</string>
@@ -538,7 +442,6 @@
     
     <!-- App Information -->
     <string name="app_info_title">App Information</string>
-    <string name="app_version">NoctuList 2.1.4</string>
     <string name="app_designed_for">Designed for Collectif Nocturne venues</string>
     <!-- Single full sentence to avoid spacing issues across locales -->
     <string name="app_developed_full">Developed for the Collectif Nocturne by Leonardo Mondada</string>
@@ -572,17 +475,11 @@
     <string name="step_9_description">Enter the Spreadsheet ID and sheet names in the settings above.</string>
     
     <!-- Test Connection Dialog -->
-    <string name="test_google_sheets_connection">Test Google Sheets Connection</string>
-    <string name="testing_connection">Testing connection...</string>
-    <string name="test_connection_description">This will test the connection to your Google Sheets using the current settings.</string>
     <string name="test">Test</string>
     <string name="close">Close</string>
     
     <!-- Active Volunteers Dialog -->
     <string name="volunteer_activity_status">Volunteer Activity Status</string>
-    <string name="active_volunteers_count">Active Volunteers: %1$d</string>
-    <string name="inactive_volunteers_count">Inactive Volunteers: %1$d</string>
-    <string name="inactive_volunteers_label">Inactive Volunteers:</string>
     <string name="active">Active</string>
     <string name="inactive">Inactive</string>
     
@@ -595,12 +492,7 @@
     <!-- Delete Volunteer Dialog -->
     <string name="delete_volunteer_title">Delete Volunteer</string>
     <string name="delete_volunteer_confirm">Are you sure you want to delete %1$s?</string>
-    <string name="delete_volunteer_shift_count_one">This volunteer has %1$d shift recorded.</string>
-    <string name="delete_volunteer_shift_count_other">This volunteer has %1$d shifts recorded.</string>
-    <string name="delete_volunteer_also_delete_shifts_one">Also delete the %1$d shift</string>
     <string name="delete_volunteer_also_delete_shifts_other">Also delete all %1$d shifts</string>
-    <string name="delete_volunteer_warning">⚠️ Warning: This action cannot be undone!</string>
-    <string name="delete_volunteer_graph_warning">Note: Suspending a volunteer will affect the home page statistics graphs. Deleting their shifts will have an even greater impact on the accuracy of the graphs.</string>
     
     <!-- Upload Status Messages -->
     <string name="validating_file">Validating file...</string>
@@ -608,7 +500,6 @@
     <string name="file_uploaded_successfully">File uploaded successfully!</string>
     <string name="upload_failed">Upload failed: %1$s</string>
     <string name="validation_failed">Validation failed: %1$s</string>
-    <string name="key_file_found">Key file found</string>
     <string name="unknown">Unknown</string>
     
     <!-- Common Actions -->
@@ -632,39 +523,15 @@
     
     <!-- Dashboard -->
     <string name="dashboard_title">Dashboard</string>
-    <string name="dashboard_subtitle_phone">Event management overview</string>
-    <string name="dashboard_subtitle_tablet">Overview of your event management system</string>
     <string name="active_volunteers">Active Volunteers</string>
-    <string name="jobs_this_month">Jobs This Month</string>
     <string name="venues">Venues</string>
-    <string name="volunteers_total">Total Volunteers</string>
-    <string name="plus_one_invites">+1 Invites</string>
-    <string name="total_people">Total List</string>
-    <string name="shifts_past_month">Shifts Past Month</string>
-    <string name="inactive_volunteers">Inactive Volunteers</string>
     <string name="free_drinks_today">Free Drinks Today</string>
-    <string name="recent_activity">Recent Activity</string>
-    <string name="recent_guests">Recent Guests</string>
-    <string name="recent_volunteers">Recent Volunteers</string>
-    <string name="recent_shifts">Recent Shifts</string>
-    <string name="latest_guest_phone">Guest: %1$s</string>
-    <string name="latest_guest_tablet">Latest Guest: %1$s</string>
-    <string name="latest_volunteer_phone">Volunteer: %1$s</string>
-    <string name="latest_volunteer_tablet">Latest Volunteer: %1$s</string>
-    <string name="latest_job_phone">Job: %1$s</string>
-    <string name="latest_job_tablet">Latest Job: %1$s</string>
     
     <!-- Stats and Graphs -->
     <string name="stats_and_graphs">Statistics &amp; Trends</string>
     
     <!-- Sync Status -->
     <string name="syncing">Syncing...</string>
-    <string name="last_update_just_now">just now</string>
-    <string name="last_update_never_brief">—</string>
-    <string name="last_update_seconds_ago">%1$d sec ago</string>
-    <string name="last_update_min_sec_ago">%1$dmin %2$ds ago</string>
-    <string name="last_update_hour_min_ago">%1$dh %2$dm ago</string>
-    <string name="last_update_days_ago">%1$dd ago</string>
     <string name="last_update_line">Update · %1$s</string>
     <string name="last_update_none_line">Update · —</string>
     <string name="firebase_pill_live">Synced</string>
@@ -675,16 +542,8 @@
     <string name="firebase_pill_offline">Offline</string>
     <string name="firebase_pill_not_setup">Not connected</string>
     <string name="firebase_pill_refresh_cd">Sync now</string>
-    <string name="sync_pill_minutes_ago">%1$dmin ago</string>
-    <string name="sync_pill_hours_ago">%1$dh ago</string>
-    <string name="sync_pill_hours_minutes_ago">%1$dh %2$dmin ago</string>
-    <string name="sync_pill_days_ago">%1$dd ago</string>
-    <string name="sync_pill_days_hours_ago">%1$dd %2$dh ago</string>
-    <string name="sync_pill_days_minutes_ago">%1$dd %2$dmin ago</string>
-    <string name="sync_pill_days_hours_minutes_ago">%1$dd %2$dh %3$dmin ago</string>
     
     <!-- Welcome Screen -->
-    <string name="start_admin">Start Admin</string>
     <string name="admin_mode">Admin</string>
     <string name="ticket_check_mode">Ticketing</string>
     <string name="startup_splash_opening">Opening NoctuList…</string>
@@ -695,12 +554,9 @@
     <string name="welcome_pos_hint">Ring up sales with internal credits</string>
     <string name="welcome_cloakroom_hint">Manage cloakroom cards</string>
     <string name="welcome_admin_sync_ready">Admin access ready</string>
-    <string name="welcome_background_sync_content_description">Syncing with Google Sheets to verify admin access</string>
 
     <!-- Admin Auth Screen -->
     <string name="admin_auth_title">Admin Authentication</string>
-    <string name="admin_auth_description">Scan your badge or QR code to verify your admin access</string>
-    <string name="admin_auth_syncing">Loading data from Google Sheets…</string>
     <string name="admin_auth_syncing_title">Preparing admin access</string>
     <string name="admin_auth_syncing_subtitle">We're syncing with Google Sheets so your badge or QR code can be verified accurately.</string>
     <string name="admin_auth_sync_wait_hint">Do not scan yet — authentication will unlock when sync completes</string>
@@ -709,23 +565,18 @@
     <string name="admin_auth_sync_step_verify">Refreshing admin profiles</string>
     <!-- Admin pre-check: repair sheet + sync before NFC/QR gate -->
     <string name="admin_precheck_sync_loading">Preparing admin access: checking the sheet and syncing…</string>
-    <string name="admin_precheck_sync_failed_title">Could not prepare admin access</string>
-    <string name="admin_precheck_sync_failed_message">The sheet could not be repaired or synced. Check your connection and spreadsheet settings, then try again.</string>
     <string name="admin_precheck_sync_retry">Retry</string>
     <string name="admin_auth_incomplete_roster_title">Member list still loading</string>
     <string name="admin_auth_incomplete_roster_message">Members were found but no administrator is visible yet. This usually means sync is incomplete. Retry sync before creating a new administrator.</string>
     <string name="admin_auth_ready">Hold your NFC badge near the device or scan your QR code</string>
     <string name="admin_auth_scan_qr">Scan QR Code</string>
-    <string name="admin_auth_or">or</string>
     <string name="admin_auth_granted">Welcome, %1$s! Admin access granted</string>
     <string name="admin_auth_denied">%1$s does not have admin access</string>
     <string name="admin_auth_not_found">No matching profile found</string>
     <string name="admin_auth_try_again">Try Again</string>
     <string name="admin_auth_use_fingerprint">Use Fingerprint</string>
-    <string name="admin_auth_fingerprint_description">Authenticate with your fingerprint to access admin mode</string>
     <string name="admin_auth_biometric_prompt_title">Admin Authentication</string>
     <string name="admin_auth_biometric_prompt_subtitle">Verify your identity with biometrics</string>
-    <string name="admin_auth_biometric_cancel">Use QR / NFC instead</string>
     <string name="admin_auth_biometric_error">Biometric authentication failed: %1$s</string>
 
     <!-- Biometric Admin Login Settings -->
@@ -733,7 +584,6 @@
     <string name="biometric_admin_login_description">Allow using this device's fingerprint sensor to access admin mode</string>
     <string name="biometric_admin_login_not_available">Biometric authentication is not available on this device</string>
     <string name="biometric_admin_login_none_enrolled">No fingerprints are enrolled on this device. Please add a fingerprint in your device settings first.</string>
-    <string name="biometric_admin_login_enabled">Fingerprint admin login enabled</string>
     <string name="biometric_admin_login_disabled">Fingerprint admin login disabled</string>
     <string name="biometric_warning_title">Security Warning</string>
     <string name="biometric_warning_message">Anyone with the passcode of this device can add a fingerprint and therefore gain access to the Admin page.\n\nThis is strictly prohibited for devices accessible to the public or to people who should not have access to this private information.\n\nThis feature is ONLY for users who understand and accept the associated risks.\n\nTo proceed, your admin identity will first be verified via QR code or NFC badge.</string>
@@ -752,17 +602,6 @@
 
     <!-- Ticketing (Billeterie) hub -->
     <string name="ticket_check_title">Ticketing</string>
-    <string name="ticket_check_coming_soon">This feature is coming soon</string>
-    <string name="ticket_check_description">Quick access to the guest list and scanner at the door.</string>
-    <string name="billeterie_stat_permanent_guests">Permanent guests</string>
-    <string name="billeterie_stat_temporary_guests_today">Temporary guests</string>
-    <string name="billeterie_stat_volunteers_on_list">Volunteers on list</string>
-    <string name="billeterie_stat_total_without_invites">On list (excl. +1s)</string>
-    <string name="billeterie_desktop_back">Home</string>
-    <string name="billeterie_desktop_actions_label">Quick actions</string>
-    <string name="billeterie_desktop_overview_label">Today's overview</string>
-    <string name="billeterie_desktop_guest_list_hint">Browse, search, and manage entries</string>
-    <string name="billeterie_desktop_scanner_hint">Validate tickets and benefits at the door</string>
     <string name="billeterie_button_guest_list">Guest list</string>
     <string name="billeterie_button_scanner">Scanner</string>
 
@@ -778,8 +617,6 @@
     <string name="setup_phase_personalize">Personalize</string>
     <string name="setup_phase_connect">Connect</string>
     <string name="setup_phase_finish">Finish</string>
-    <string name="setup_google_sheets_title">Connect Google Sheets</string>
-    <string name="setup_google_sheets_description">Link your spreadsheet and upload the service account key.</string>
     <string name="setup_sheets_defaults_hint">Default sheet names work for most events. Expand below only if your spreadsheet uses different tab names.</string>
     <string name="setup_sheets_customize">Customize sheet names</string>
     <string name="setup_start_sync">Start sync</string>
@@ -794,17 +631,12 @@
     <string name="setup_layout_size_description">Adjust how large the interface appears — you can fine-tune this anytime in Settings.</string>
     <string name="setup_layout_nvidia_hint">On NVIDIA tablets, 107% is often a better fit for this display.</string>
     <string name="setup_layout_use_recommended">Use 107%</string>
-    <string name="setup_spreadsheet_title">Google Sheets ID</string>
-    <string name="setup_spreadsheet_description">Enter the ID of the Google Spreadsheet to sync with your event data</string>
     <string name="setup_spreadsheet_hint">Find the ID in your Google Sheets URL:\nhttps://docs.google.com/spreadsheets/d/SPREADSHEET_ID/edit</string>
-    <string name="setup_json_key_title">Service Account Key</string>
     <string name="setup_json_key_description">Upload the JSON key file for your Google service account.</string>
     <string name="setup_sheets_title">Sheet Names</string>
-    <string name="setup_sheets_description">Configure the names of each sheet in your Google Spreadsheet — defaults are pre-filled</string>
     <string name="setup_wizard_first_sync_title">First sync</string>
     <string name="setup_wizard_first_sync_message">Downloading your event data…</string>
     <string name="setup_wizard_first_sync_error_title">First sync failed</string>
-    <string name="setup_wizard_first_sync_error_generic">Could not sync. Check your connection and the details you entered, then try again.</string>
     <string name="setup_overview_1_title">Personalize</string>
     <string name="setup_overview_1_body">Language, theme, and layout</string>
     <string name="setup_overview_2_title">Connect</string>
@@ -841,16 +673,11 @@
     
     <!-- Volunteer Screen -->
     <string name="volunteers_title">Volunteers</string>
-    <string name="volunteer_manager">Volunteer Manager</string>
     <string name="add_volunteer">Add Volunteer</string>
-    <string name="add_new_volunteer">Add New Volunteer</string>
     <string name="refresh">Refresh</string>
-    <string name="search_volunteers_placeholder">Search volunteers by name or email...</string>
     <string name="filter_all">All</string>
     <string name="filter_active">Active</string>
     <string name="filter_inactive">Inactive</string>
-    <string name="active_status">Active</string>
-    <string name="inactive_status">Inactive</string>
     <string name="view_details">View Details</string>
     <string name="full_name">First Name</string>
     <string name="last_name_abbreviation">Last Name</string>
@@ -867,19 +694,13 @@
     <string name="gender_non_binary">Non-binary</string>
     <string name="gender_other">Other</string>
     <string name="gender_prefer_not_to_disclose">Prefer not to disclose</string>
-    <string name="update_volunteer">Update Volunteer</string>
     <string name="edit_volunteer">Edit Volunteer</string>
-    <string name="edit_volunteer_details">Edit Volunteer Details</string>
     
     <!-- Guest List Screen -->
     <string name="guest_list_title">Guest List</string>
     <string name="guest_list_management">Guest List Management</string>
     <string name="guest_list_description">Manage guests across all configured venues</string>
-    <string name="venue_groove">Groove</string>
-    <string name="venue_le_terreau">Le Terreau</string>
     <string name="add_guest">Add Guest</string>
-    <string name="add_new_guest">Add New Guest</string>
-    <string name="add_guest_tab_permanent">Permanent</string>
     <string name="add_guest_tab_temporary">Temporary</string>
     <string name="ge_tab_permanent">Permanent</string>
     <string name="ge_tab_temporary">Temporary list</string>
@@ -909,13 +730,6 @@
     <string name="ve_email_invalid">This e-mail address is not valid.</string>
     <string name="ve_date_invalid">Date as dd.mm.yyyy</string>
     <string name="ve_gender_optional">Gender (optional)</string>
-    <string name="add_guest_add_another_name">Add another guest name</string>
-    <string name="add_guest_additional_name_label">Guest name (%1$d)</string>
-    <string name="last_synced">Last update:</string>
-    <string name="just_now">Just now</string>
-    <string name="minutes_ago">%1$d minutes ago</string>
-    <string name="hours_ago">%1$d hours ago</string>
-    <string name="days_ago">%1$d days ago</string>
     <string name="search_guests_placeholder">Search guests by name, email, or phone...</string>
     <string name="filter_volunteer_benefits">Volunteer Benefits</string>
     <string name="filter_permanent_guests">Permanent guests</string>
@@ -929,9 +743,6 @@
     <string name="view_benefits">View Benefits</string>
     <string name="delete_guest">Delete guest</string>
     <string name="edit_guest">Edit Guest</string>
-    <string name="edit_guest_details">Edit Guest Details</string>
-    <string name="update_guest">Update Guest</string>
-    <string name="guest_information">Guest Information</string>
     <string name="guest_name">Guest Name</string>
     <string name="guest_email">Email</string>
     <string name="guest_email_placeholder">email@example.com</string>
@@ -943,36 +754,22 @@
     
     <!-- Benefits Screen -->
     <string name="benefits_title">Benefits</string>
-    <string name="volunteer_benefits_overview">Volunteer Benefits Overview</string>
-    <string name="benefits_description">Staff reference for checking volunteer benefits</string>
-    <string name="search_volunteers_benefits_placeholder">Search volunteers by name or email...</string>
     <string name="no_rank">No Rank</string>
-    <string name="high_rank">High Rank</string>
     <string name="active_benefits">Active benefits</string>
     <string name="benefits_overview_info_button">Guide</string>
-    <string name="benefits_overview_totals_section">Totals</string>
-    <string name="benefits_overview_ranks_section">By rank</string>
-    <string name="benefits_overview_line_50_bar">50% discount: %1$d</string>
-    <string name="benefits_overview_line_free_entry">Free entry: %1$d · %2$d inv.</string>
-    <string name="benefits_overview_line_extraordinary">Extra: %1$d</string>
-    <string name="benefits_overview_line_future_tickets">Tickets: %1$d · %2$d inv.</string>
-    <string name="current_benefits">✨ Current Benefits</string>
     <string name="days_left">%1$d days left</string>
     <string name="expires_soon">Expires soon</string>
     <string name="free_entry">✅ Free Entry</string>
     <string name="companions_one">+1 companion</string>
     <string name="companions_many">+%1$d companions</string>
-    <string name="friend_invitation">👥 Friend Invitation</string>
     <string name="drink_tokens">🍺 %1$d Drink Tokens</string>
     <string name="bar_discount">💰 %1$d% discount</string>
     <string name="extraordinary_benefits">💎 Extraordinary Benefits</string>
     
     <!-- Shifts Screen -->
     <string name="shifts_title">Shifts</string>
-    <string name="shift_tracking">Shift Tracking</string>
     <string name="add_shift">Add Shift</string>
     <string name="add_new_shift">Add New Shift</string>
-    <string name="search_shifts_placeholder">Search shifts by volunteer name or notes...</string>
     <string name="unknown_volunteer">Unknown Volunteer</string>
     <string name="volunteer">Volunteer</string>
     <string name="search_volunteers_shift_placeholder">Search volunteers...</string>
@@ -985,20 +782,15 @@
     <string name="shift_date_time">Shift Date &amp; Time</string>
     <string name="notes_optional">Notes (Optional)</string>
     <string name="add_job">Add Job</string>
-    <string name="edit_shift">Edit Shift</string>
-    <string name="edit_shift_details">Edit Shift Details</string>
-    <string name="update_job">Update Job</string>
     
     <!-- QR Code Related -->
     <string name="qr_code">QR Code</string>
     <string name="volunteer_qr_code">Volunteer QR Code</string>
-    <string name="qr_code_anonymized_label">Anonymized</string>
     <string name="edit_volunteer_button">Edit Volunteer</string>
     <string name="delete_volunteer_button">Delete Volunteer</string>
     <string name="camera_permission_required">Camera permission is required to scan QR codes</string>
     <string name="camera_permission_title">Camera permission required</string>
     <string name="camera_permission_qr_nfc_body">Camera permission is required for QR scanning. NFC scanning stays active at the same time when available.</string>
-    <string name="camera_error">Camera Error</string>
     <string name="enter_id_manually">Enter ID Manually</string>
     <string name="add_nfc_card">Add NFC card</string>
     <string name="add_profile_photo">Add photo</string>
@@ -1010,24 +802,15 @@
     <string name="profile_photo_cd">Profile photo</string>
     <string name="profile_photo_preview_label">Profile photo preview</string>
     <string name="profile_photo_preview_hint">This is how the photo will appear on the profile. Tap the circle or the button below to choose an image.</string>
-    <string name="profile_photo_too_large">That image is too large (max 2 MB after compression).</string>
-    <string name="profile_photo_upload_failed">The profile photo could not be uploaded. The person was saved without a photo.</string>
     <string name="profile_photos_settings_body">Uses Firebase Storage and may require a paid Blaze plan. Leave this off to stay on the free Spark plan. Skipping Storage never blocks the rest of the app. When an admin turns this on, every device in the organization gets it.</string>
     <string name="add_nfc_card_uid_title">Add NFC card UID</string>
-    <string name="enter_uid_manually">Enter UID manually</string>
-    <string name="read_uid_with_phone_nfc">Read UID with phone (NFC)</string>
-    <string name="read_uid_with_usb_reader">Read UID with external reader (USB ACR122U or Bluetooth ACR1255U-J1)</string>
     <string name="usb_reader_not_connected">No external USB NFC reader detected.</string>
     <string name="usb_reader_waiting_card">Waiting for an NFC card on the external reader (USB or Bluetooth)…</string>
     <string name="enter_nfc_uid_title">Enter NFC UID</string>
-    <string name="uid_label">UID</string>
     <string name="scan_nfc_card_title">Scan NFC card</string>
     <string name="place_nfc_card_on_phone">Place the NFC card on the back of your phone.</string>
     <string name="nfc_card_detected">Card detected.</string>
-    <string name="use_this_uid">Use this UID</string>
     <string name="nfc_uid_label">NFC UID</string>
-    <string name="nfc_uid_copied">NFC UID copied</string>
-    <string name="copy_nfc_uid">Copy NFC UID</string>
     <string name="back">Back</string>
     <string name="scan_qr_or_nfc_title">Scan QR Code or NFC Card</string>
     <string name="scan_qr_or_nfc_subtitle_enabled">Camera QR scanner and NFC card scanner are active. You can use either one.</string>
@@ -1041,16 +824,13 @@
     <string name="scanner_ble_reader_footer_disconnected">Not connected — wake the reader / wait for Bluetooth</string>
     <string name="scanner_ble_reader_footer_connecting">Reconnecting after wake…</string>
     <string name="scanner_ble_reader_footer_reading">Reading card…</string>
-    <string name="nfc_not_supported_device">This device does not support NFC scanning.</string>
     <string name="nfc_unavailable_no_usb_hint">This device has no NFC, and no external reader is connected (USB or Bluetooth).</string>
-    <string name="nfc_phone_unavailable_use_usb_reader">This device has no built-in NFC. Use the external reader option below (USB ACR122U or Bluetooth ACR1255U-J1).</string>
     <string name="nfc_disabled_enable">NFC is disabled. Enable NFC in your phone settings to scan cards.</string>
     <string name="nfc_uid_read_failed">Unable to read NFC card UID. Try again.</string>
     <string name="nfc_uid_not_found">No volunteer or permanent guest found for NFC UID: %1$s</string>
     <string name="billeterie_nfc_no_match">No volunteer or permanent guest matches this card.</string>
     <string name="nfc_reader_error">NFC reader error: %1$s</string>
     <string name="external_reader_bt_blocked_hint">Bluetooth access for the external reader was denied. Tap below to open Android app settings, then allow Bluetooth / Nearby devices for this app. If you already chose "Don't ask again", you must enable it there.</string>
-    <string name="open_app_settings_for_reader">Open app settings</string>
     <string name="last_nfc_uid_scanned">Last NFC UID scanned: %1$s</string>
     <string name="invalid_qr_or_nfc_data">Invalid QR/NFC data.</string>
     <string name="permanent_guest_label">Permanent guest</string>
@@ -1066,7 +846,6 @@
     <string name="error_processing_qr_code">Error processing QR code: %1$s</string>
     <string name="invalid_qr_code_format">Invalid QR code format: %1$s</string>
     <string name="volunteer_not_found">Volunteer '%1$s' (ID: %2$s) not found in database. Please check if the volunteer data has been synced from Google Sheets.</string>
-    <string name="qr_code_for_volunteer">QR Code for volunteer: %1$s</string>
     <string name="qr_code_subject">Volunteer QR Code - %1$s</string>
     <string name="share_qr_code">Share QR Code</string>
     <string name="share">Share</string>
@@ -1075,16 +854,8 @@
     
     <!-- Guest QR Code Related -->
     <string name="guest_qr_code">Guest QR Code</string>
-    <string name="qr_code_for_guest">QR Code for guest: %1$s</string>
     <string name="qr_code_subject_guest">Guest QR Code - %1$s</string>
-    <string name="scan_guest_qr_code">Scan Guest QR Code</string>
-    <string name="invalid_guest_qr_code">Invalid QR code. This is not a guest QR code.</string>
     <string name="guest_not_found">Guest '%1$s' not found in database.</string>
-    <string name="enter_guest_name_manually">Enter guest name manually:</string>
-    <string name="manual_guest_input">Enter Guest Name</string>
-    <string name="find_guest">Find Guest</string>
-    <string name="available_guests">Available guests:</string>
-    <string name="please_enter_guest_name">Please enter a valid guest name</string>
     <string name="invalid_input">Invalid input: %1$s</string>
     <string name="guest_email_input_title">Enter Email Address</string>
     <string name="guest_email_input_message">This guest doesn't have an email address in the database. Please enter an email address to send the QR code to:</string>
@@ -1128,74 +899,24 @@
     <string name="email_association_name_description">Signs automatic emails when the signature field matches the association name. Also used for Digital Wallet Pass branding.</string>
     <string name="email_include_digital_wallet_pass_label">Include Digital Wallet Pass</string>
     <string name="email_include_digital_wallet_pass_description">Attach a signed Digital Wallet Pass (.pkpass) for Apple Wallet and Google Pay when a Pass Type ID certificate is configured</string>
-    <string name="email_wallet_pass_cert_title">Apple Wallet signing certificate</string>
-    <string name="email_wallet_pass_cert_description">Apple Wallet requires a Pass Type ID certificate (.p12) from your Apple Developer account. Google Pay works without it.</string>
-    <string name="email_wallet_pass_cert_upload">Upload Pass Type ID certificate (.p12)</string>
-    <string name="email_wallet_pass_cert_password_label">Certificate password</string>
-    <string name="email_wallet_pass_cert_password_hint">Password for the .p12 file</string>
-    <string name="email_wallet_pass_cert_configured">Apple Wallet signing is ready (%1$s · Team %2$s).</string>
-    <string name="email_wallet_pass_cert_missing">No certificate configured — passes work with Google Pay but will not open in Apple Wallet.</string>
     <string name="email_include_logo_label">Include Association Logo</string>
     <string name="email_include_logo_description">Add your organization's logo to the email</string>
     <string name="email_logo_upload">Upload Logo</string>
     <string name="email_logo_change">Change Logo</string>
     <string name="email_logo_remove">Remove Logo</string>
     <string name="email_logo_preview">Logo Preview</string>
-    <string name="email_settings_saved">Email settings saved</string>
     <string name="email_reset_to_defaults">Reset to Defaults</string>
-    <string name="email_preview">Preview Email</string>
     
     <!-- Gmail OAuth -->
     <string name="email_gmail_auth_title">Gmail API Authentication</string>
     <string name="email_gmail_auth_description">Connect your Gmail account to send emails automatically via Gmail API</string>
-    <string name="email_gmail_oauth_client_description">Desktop requires a Google OAuth client JSON (Desktop app type) with Gmail API enabled. Download it from Google Cloud Console, then upload it here before signing in.</string>
-    <string name="email_gmail_oauth_client_upload">Upload OAuth client JSON</string>
-    <string name="email_gmail_oauth_client_configured">OAuth client configured</string>
-    <string name="email_gmail_oauth_client_missing">OAuth client JSON missing — upload it before signing in with Google</string>
     <string name="email_gmail_use_service_account">Use same service account as Google Sheets</string>
-    <string name="email_gmail_use_service_account_description">Uses the service account JSON from Sync settings. Requires Gmail API enabled and domain-wide delegation on Google Workspace.</string>
-    <string name="email_gmail_service_account_sender_label">Sender email address</string>
-    <string name="email_gmail_service_account_sender_description">The Gmail or Google Workspace address that sends emails on behalf of the service account.</string>
-    <string name="email_gmail_service_account_missing">Service account key missing — upload it in Sync settings first</string>
-    <string name="email_gmail_service_account_configured">Service account key found</string>
-    <string name="email_gmail_oauth_help_title">Gmail API Help</string>
-    <string name="email_gmail_help_tab_oauth">OAuth client</string>
-    <string name="email_gmail_help_tab_service_account">Service account</string>
-    <string name="email_gmail_oauth_help_intro">Follow these steps to obtain and configure the OAuth client JSON for sending emails via Gmail API on desktop.</string>
-    <string name="email_gmail_oauth_step_1_title">Open Google Cloud Console</string>
-    <string name="email_gmail_oauth_step_1_description">Go to console.cloud.google.com and select your project (or create a new one).</string>
-    <string name="email_gmail_oauth_step_2_title">Enable Gmail API</string>
-    <string name="email_gmail_oauth_step_2_description">In APIs &amp; Services &gt; Library, search for "Gmail API" and enable it.</string>
-    <string name="email_gmail_oauth_step_3_title">Configure OAuth consent screen</string>
-    <string name="email_gmail_oauth_step_3_description">In APIs &amp; Services &gt; OAuth consent screen, fill in the required fields. If the app is in Testing mode, add your Gmail address as a test user.</string>
-    <string name="email_gmail_oauth_step_4_title">Create a Desktop OAuth client</string>
-    <string name="email_gmail_oauth_step_4_description">In APIs &amp; Services &gt; Credentials, click Create Credentials &gt; OAuth client ID. Choose Application type: Desktop app, then create and download the JSON file.</string>
-    <string name="email_gmail_oauth_step_5_title">Upload the JSON file</string>
-    <string name="email_gmail_oauth_step_5_description">Use the "Upload OAuth client JSON" button in these settings to import the downloaded file.</string>
-    <string name="email_gmail_oauth_step_6_title">Sign in with Google</string>
-    <string name="email_gmail_oauth_step_6_description">Click "Sign in with Google". Your browser opens to authorize NoctuList. After approval, the app receives access automatically (local ports 8888, 8765 or 9090).</string>
-    <string name="email_gmail_service_account_help_intro">When "Use same service account as Google Sheets" is enabled, enter the real email address that should send messages. The service account impersonates this mailbox via Google Workspace domain-wide delegation.</string>
-    <string name="email_gmail_service_account_help_sender_title">What to enter</string>
-    <string name="email_gmail_service_account_help_sender_body">The visible sending address — a Gmail or Google Workspace mailbox on your domain, for example contact@your-association.org or no-reply@your-domain.org.</string>
-    <string name="email_gmail_service_account_help_not_title">Do not use</string>
-    <string name="email_gmail_service_account_help_not_body">The service account email shown in Sync settings (ending with .iam.gserviceaccount.com). That address is only for API authentication, not for sending.</string>
-    <string name="email_gmail_service_account_help_requirements_title">Requirements</string>
-    <string name="email_gmail_service_account_help_requirements_body">This mode only works with Google Workspace (not a personal @gmail.com account alone). Gmail API must be enabled on the same Google Cloud project, and domain-wide delegation must be configured.</string>
-    <string name="email_gmail_service_account_help_step_1_title">Enable Gmail API</string>
-    <string name="email_gmail_service_account_help_step_1_description">In Google Cloud Console, enable the Gmail API on the same project as your service account.</string>
-    <string name="email_gmail_service_account_help_step_2_title">Configure domain-wide delegation</string>
-    <string name="email_gmail_service_account_help_step_2_description">In Google Workspace Admin Console: Security &gt; API controls &gt; Domain-wide delegation. Add your service account Client ID with scope https://www.googleapis.com/auth/gmail.send</string>
-    <string name="email_gmail_service_account_help_step_3_title">Enter the sender address</string>
-    <string name="email_gmail_service_account_help_step_3_description">In Email settings, enable the service account toggle, enter the Workspace address that should send emails, then click Sign in with Google to validate.</string>
-    <string name="email_gmail_service_account_help_no_workspace">No Google Workspace? Disable the service account toggle and use the OAuth client tab instead.</string>
-    <string name="invalid_gmail_oauth_client_json">Invalid Gmail OAuth client JSON. Use a Desktop OAuth client file from Google Cloud Console.</string>
     <string name="email_gmail_sign_in">Sign in with Google</string>
     <string name="email_gmail_sign_out">Sign out</string>
     <string name="email_gmail_signed_in_as">Signed in as: %1$s</string>
     <string name="email_gmail_not_signed_in">Not signed in</string>
     <string name="email_gmail_auth_success">Successfully authenticated with Gmail</string>
     <string name="email_gmail_auth_error">Failed to authenticate with Gmail: %1$s</string>
-    <string name="email_gmail_auth_revoked">Gmail access revoked</string>
     
     <!-- Email Send Dialog -->
     <string name="email_confirm_send_title">Send QR Code by Email</string>
@@ -1212,14 +933,11 @@
     <string name="email_no_email_title">No Email Address</string>
     <string name="email_no_email_message">This volunteer doesn't have an email address. Please add one first.</string>
     <string name="email_no_email_guest_staff_message">This guest has no email address on file. An administrator must add one before the QR can be sent from this screen.</string>
-    <string name="email_send">Send</string>
     <string name="email_sending">Sending…</string>
-    <string name="email_error_title">Email Error</string>
     <string name="email_error_message">Could not open email app: %1$s</string>
     <string name="email_api_error_message">Failed to send email via Gmail API: %1$s</string>
     <string name="email_api_success">Email sent successfully via Gmail API</string>
     <string name="email_api_not_authenticated">Gmail API not authenticated. Please sign in first in Settings.</string>
-    <string name="email_open_settings">Configure Email</string>
     
     <!-- Email HTML Template -->
     <string name="email_html_header">Your Volunteer QR Code</string>
@@ -1229,7 +947,6 @@
     <string name="email_wallet_section_title">Add to Wallet</string>
     <string name="email_wallet_section_description">Your Digital Wallet Pass is attached to this email. Save it in Apple Wallet or a compatible Android wallet app for faster check-in.</string>
     <string name="email_wallet_section_compatibility">Digital Wallet Pass (.pkpass): Apple Wallet + compatible Android apps.</string>
-    <string name="personal_information">Personal Information</string>
     <string name="name">Name</string>
     <string name="abbreviation">Last Name</string>
     <string name="female">Female</string>
@@ -1241,20 +958,14 @@
     <string name="birthday">Birthday</string>
     <string name="age">Age</string>
     <string name="phone">Phone</string>
-    <string name="volunteer_information">Volunteer Information</string>
-    <string name="current_rank">Current Rank</string>
     <string name="status">Status:</string>
-    <string name="total_shifts">Total Shifts</string>
-    <string name="last_shift">Last Shift</string>
     <string name="shift_history">Shift History (%1$d shifts)</string>
     <string name="no_shifts_recorded">No shifts recorded</string>
     <string name="actions">Actions</string>
-    <string name="not_provided">Not provided</string>
     
     <!-- Additional Volunteer Panel Strings -->
     <string name="expired">Expired</string>
     <string name="benefit_details">Benefit Details</string>
-    <string name="access_details">Access details</string>
     <string name="more_shifts">… and %1$d more shifts</string>
     <string name="years_old">%1$d years old</string>
     
@@ -1285,8 +996,6 @@
     <!-- People Counter -->
     <string name="people_counter_title">People Counter</string>
     <string name="people_counter_hint">Track guest attendance</string>
-    <string name="people_counter_hint_tap_plus_minus">Tap +/- to adjust count</string>
-    <string name="people_counter_hint_long_press">Long press ±10 people</string>
     <string name="people_counter_reset">Reset Counter</string>
     <string name="people_counter_priority">Priority</string>
     <string name="people_counter_sheet_synced">Counter last updated</string>
@@ -1304,10 +1013,6 @@
     <string name="camera_not_available">Camera hardware is not available or not working on this device</string>
     
     <!-- Statistics and Graphs Labels -->
-    <string name="terreau_average">Terreau Average</string>
-    <string name="groove_average">Groove Average</string>
-    <string name="total_average">Total Average</string>
-    <string name="guest_metrics">Guest Metrics</string>
     <string name="invitations">Invitations</string>
     <string name="volunteers">Volunteers</string>
     <string name="permanent_guests">Permanent Guests</string>
@@ -1345,12 +1050,9 @@
     <string name="age_unknown">Unknown age</string>
     <string name="no_age_data">No age data available for active volunteers</string>
     <string name="not_enough_data">Not enough data</string>
-    <string name="stats_category_volunteers">Volunteers</string>
     <string name="stats_category_guest_list">Guest list</string>
-    <string name="stats_category_pos_activity">POS — Sales &amp; credits</string>
     <string name="stats_category_pos_mix">POS — Mix</string>
     <string name="stats_section_volunteers">Volunteers</string>
-    <string name="stats_section_guest_list">Guest list</string>
     <string name="stats_section_pos">POS</string>
     <string name="stats_category_volunteer_activity">Volunteers — activity</string>
     <string name="stats_category_volunteer_shifts">Volunteers — shifts</string>
@@ -1363,7 +1065,6 @@
     <string name="stats_category_toc_shifts">Shifts</string>
     <string name="stats_category_toc_ranks">Ranks</string>
     <string name="stats_category_toc_profile">Profile</string>
-    <string name="stats_category_toc_guest_list">Occupancy</string>
     <string name="stats_category_toc_sales">Sales</string>
     <string name="stats_category_toc_credits">Credits</string>
     <string name="stats_category_toc_mix">Mix</string>
@@ -1427,7 +1128,6 @@
     <string name="stats_nfc_enrollment_subtitle">%1$d of %2$d volunteers · %3$d of %4$d guests</string>
     <string name="stats_nfc_enrollment_empty">No NFC cards recorded</string>
     <string name="stats_future_entry_pool">Future entry tickets still owed</string>
-    <string name="stats_future_entry_pool_description">Benefit entries remaining after the shift day has started</string>
     <string name="stats_future_entry_pool_subtitle">Tickets still due to volunteers</string>
     <string name="stats_future_entry_pool_empty">No future entries remaining</string>
     <string name="stats_temporary_guests">Temporary guests by artist</string>
@@ -1463,7 +1163,6 @@
     <string name="sync_error_occurred">An error occurred during synchronization</string>
     <string name="sync_not_synced_title">App Not Synced</string>
     <string name="sync_not_synced_message">The application is no longer synchronized. Please use the resync button to update your data.</string>
-    <string name="sync_error_details">Error: %1$s</string>
     <string name="sync_error_retry">Retry Sync</string>
     <string name="sync_error_dismiss">Dismiss</string>
     <string name="sync_error_dont_tell_today">Don't tell me again today</string>
@@ -1475,30 +1174,10 @@
     <string name="sync_error_device_time_open_settings">Open Settings</string>
     
     <!-- Sleep/Resume Sync Warning -->
-    <string name="sync_warning_sleep_resume_title">⚠️ App Not Synced</string>
-    <string name="sync_warning_sleep_resume_message">The app is not synced anymore. Please sync it by pressing the resync button at the bottom.</string>
-    <string name="sync_error_sleep_resume_detail">📱 Your device was sleeping, so a new sync is needed. Press the resync button at the bottom of the page.</string>
     
     <!-- Specific Sync Error Types -->
-    <string name="sync_error_rate_limit">Rate limit exceeded. Please wait 1–2 minutes before trying again.</string>
-    <string name="sync_error_authentication">Authentication failed. Please check your Google Sheets configuration.</string>
-    <string name="sync_error_permission">Permission denied. Make sure your service account has editor access to the spreadsheet.</string>
-    <string name="sync_error_network">Network error. Please check your internet connection.</string>
-    <string name="sync_error_invalid_config">Invalid configuration. Please check your settings.</string>
-    <string name="sync_error_spreadsheet_not_found">Spreadsheet not found. Please check the spreadsheet ID.</string>
-    <string name="sync_error_sheet_not_found">Sheet not found. Please check the sheet names in your configuration.</string>
-    <string name="sync_error_invalid_data">Invalid data format. Please check your Google Sheets structure.</string>
-    <string name="sync_error_unknown">An unknown error occurred. Please try again later.</string>
     
     <!-- Full Sync Errors -->
-    <string name="sync_error_full_sync_failed">Full sync failed</string>
-    <string name="sync_error_page_change_failed">Page change sync failed</string>
-    <string name="sync_error_volunteer_sync_failed">Volunteer sync failed</string>
-    <string name="sync_error_guest_sync_failed">Guest sync failed</string>
-    <string name="sync_error_job_sync_failed">Job sync failed</string>
-    <string name="sync_error_job_type_sync_failed">Job type sync failed</string>
-    <string name="sync_error_venue_sync_failed">Venue sync failed</string>
-    <string name="sync_error_backup_failed">Backup failed</string>
     
     <!-- Sync Success Messages -->
     <string name="sync_success_title">Sync Successful</string>
@@ -1523,13 +1202,6 @@
     <string name="seasonal_fun_description">Enable special seasonal features and decorations</string>
     
     <!-- Settings Categories -->
-    <string name="setup_choose_backend_title">How will this device connect?</string>
-    <string name="setup_choose_backend_description">Join an existing organization, or set up Firebase or Google Sheets.</string>
-    <string name="setup_backend_sheets">Google Sheets (classic)</string>
-    <string name="setup_backend_firebase">Firebase (realtime, recommended for POS)</string>
-    <string name="setup_firebase_title">Connect to Firebase</string>
-    <string name="setup_firebase_description">Sign in after your organization and project are ready.</string>
-    <string name="setup_firebase_auth_hint">Sign in before the first sync.</string>
     <string name="firebase_org_id_label">Organization ID</string>
     <string name="firebase_org_id_hint">Shared name for your institution (example: noctulist-club). Same ID on every device.</string>
     <string name="firebase_org_id_invalid">4 to 64 characters, letters, digits, - and _ only. No spaces or accents: write "collectif-nocturne", not "Collectif Nocturne".</string>
@@ -1547,13 +1219,9 @@
     <string name="firebase_org_all">All</string>
     <string name="admin_org_picker_title">Choose organization for Admin</string>
     <string name="admin_org_picker_message">Combined view is not available in Admin. Select which organization to manage.</string>
-    <string name="firebase_sync_title">Firebase sync</string>
-    <string name="firebase_sync_subtitle">Realtime sync for guests, volunteers, POS and door devices.</string>
     <string name="institution_settings_firebase_admin_only">Synced institution settings (currency, emails, credit buffer, photos, mirror) can only be changed by a Firebase org admin.</string>
     <string name="firebase_status_signed_in_as">Signed in as %1$s</string>
     <string name="firebase_status_not_signed_in">Not signed in</string>
-    <string name="firebase_step_org_title">1. Your organization</string>
-    <string name="firebase_step_org_body">This ID groups all devices of the same institution in Firestore.</string>
     <string name="firebase_step_project_title">2. Google Cloud project</string>
     <string name="firebase_step_project_body">Copy Project ID, Application ID, API key, Web client ID and (Desktop) Web client secret. Open the ? guide and pick Firebase Console or Google Cloud Console.</string>
     <string name="firebase_step_project_where">Institution Firebase/Google Cloud project only. Do not use the developer Gmail Desktop OAuth JSON for Sign-In.</string>
@@ -1587,52 +1255,32 @@
     <string name="firebase_join_error_invite_missing">This join code is missing the invitation code. Ask your admin for a new full QR, or enter the 8-character invitation code below.</string>
     <string name="firebase_join_error_invalid">This is not a NoctuList join code. Scan the join QR from an administrator device (Settings → Firebase sync).</string>
     <string name="firebase_join_qr_need_config">Fill org ID, project options, and OAuth credentials first to generate a join QR.</string>
-    <string name="firebase_join_copy_code">Copy configuration code</string>
-    <string name="firebase_join_code_copied">Configuration code copied</string>
     <string name="firebase_join_scan_title">Join this organization</string>
     <string name="firebase_join_scan_body">Scan the admin QR (preferred), or paste the configuration code. A full code includes the invitation — no second code needed.</string>
     <string name="firebase_join_scan">Scan join QR</string>
-    <string name="firebase_join_paste_label">Configuration code</string>
     <string name="firebase_join_paste_code">Apply code</string>
     <string name="firebase_join_received">Configuration received — sign in with Google to finish joining.</string>
-    <string name="firebase_join_wizard_option">Join existing organization</string>
-    <string name="firebase_join_wizard_option_body">Scan the admin QR or paste the configuration code (includes invitation).</string>
     <string name="firebase_join_config_code_label">Configuration code</string>
     <string name="firebase_join_config_code_hint">Long code starting with noctulist-fb — same content as the QR (includes invitation).</string>
     <string name="firebase_join_invite_code_label">Invitation code (optional)</string>
     <string name="firebase_join_invite_code_hint">Only needed for older QRs that omit it. Full codes already include this.</string>
-    <string name="firebase_join_invite_copy">Copy invitation code</string>
-    <string name="firebase_join_invite_copied">Invitation code copied</string>
-    <string name="firebase_join_invite_admin_body">Also embedded in the QR and configuration code above. Shown here so you can verify or share separately if needed.</string>
-    <string name="firebase_join_invite_missing_body">No invitation code on this device. Create one to enable the join QR (required for other devices to sync).</string>
-    <string name="firebase_join_invite_create">Create invitation code</string>
-    <string name="firebase_join_invite_rotate">Rotate invitation code</string>
     <string name="firebase_join_or_enter_codes">Or paste the configuration code</string>
-    <string name="firebase_create_new_option">Set up new Firebase (admin)</string>
     <string name="firebase_project_configured_hidden">Firebase project configured (details hidden)</string>
     <string name="firebase_project_secrets_restricted">Project secrets are visible only if you are a local admin and a Firebase organization admin. Sign in with a Google account that has the Firebase admin role.</string>
     <string name="firebase_join_qr_restricted">Only local admins who also have Firebase organization admin can show the join QR and invitation code.</string>
     <string name="firebase_team_role_admin_desc">Admin — full settings, migration, inviting others, all data.</string>
-    <string name="firebase_team_role_door_desc">Door / ticketing — guest list, jobs, venues (Billeterie).</string>
-    <string name="firebase_team_role_pos_desc">POS — sales, account balances, transfers (caisse).</string>
     <string name="firebase_team_role_member_desc">Member — sync access for team devices. Opening Admin mode still requires a local admin card.</string>
-    <string name="firebase_team_show">Invite someone / assign role</string>
     <string name="firebase_team_error_no_org">Select a single organization first (not “All”).</string>
     <string name="firebase_team_error_email_required">This organization restricts email domains. Enter their Google email too.</string>
     <string name="firebase_team_error_permission">Firestore refused this change. Sign in with a Google account that already has the Firebase admin role, then try again.</string>
     <string name="firebase_team_load_error">Could not load the member list. Check that you are signed in as an org member.</string>
     <string name="firebase_team_error_not_ready">Firebase is not ready. Sign in with Google and wait until the connection shows as ready.</string>
-    <string name="firebase_team_uid_short">UID %1$s</string>
     <string name="firebase_role_member">Member</string>
     <string name="firebase_email_domains_body">Only Google accounts whose address ends with one of these domains can sign in and access org data. Leave empty to allow any email.</string>
     <string name="firebase_email_domains_label">Domain</string>
     <string name="firebase_email_domains_hint">Example: quelquechose.ch or @quelquechose.ch</string>
     <string name="firebase_member_unknown_email">Google account (email unknown)</string>
     <string name="firebase_role_admin">Admin</string>
-    <string name="firebase_role_door">Door</string>
-    <string name="firebase_role_pos">POS</string>
-    <string name="firebase_tools_title">Extras</string>
-    <string name="firebase_tools_body">Optional tools that do not change your live backend.</string>
     <string name="firebase_migrate_to_sheets">Switch to Google Sheets…</string>
     <string name="sheets_migrate_to_firebase">Switch to Firebase…</string>
     <string name="sheets_migrate_card_title">Upgrade to Firebase</string>
@@ -1675,11 +1323,6 @@
     <string name="follow_factory_reset_body">Erases all data and settings on this device and restarts the setup wizard. Use this only if you cannot connect to the new database. Data already sent to the institution database is not affected.</string>
     <string name="follow_factory_reset_confirm">Erase and restart setup</string>
     <string name="backend_mismatch_title">Database migration detected</string>
-    <string name="backend_mismatch_billeterie_message">An institution migration was performed. An administrator must open Admin on this device to reconfigure sync.</string>
-    <string name="backend_mismatch_welcome_title">Institution database changed</string>
-    <string name="backend_mismatch_welcome_body">Another device migrated the institution backend. Open Admin and enter the new connection details to unlock editing.</string>
-    <string name="backend_mismatch_open_admin">Open Admin</string>
-    <string name="backend_mismatch_later">Later</string>
     <string name="backend_mismatch_soft_lock">Editing is locked while a backend migration is pending. Open Admin to reconnect.</string>
     <string name="sheets_mirror_section_title">Google Sheets mirror</string>
     <string name="sheets_mirror_section_body">Optional one-way export to a separate spreadsheet while Firebase is your live backend.</string>
@@ -1696,14 +1339,9 @@
 <!-- App Icon Settings -->
     <string name="app_icon_title">App Icon</string>
     <string name="app_icon_description">Select your preferred icon style</string>
-    <string name="app_icon_selected">✓ Selected</string>
     <string name="app_icon_auto_adapt_title">Auto-Adapt Icon Based on System Theme</string>
     <string name="app_icon_auto_adapt_description">Automatically switch between light and dark icons based on your system theme</string>
     <string name="app_icon_auto_adapt_enabled">Auto-adapt enabled. Icon will update based on system theme.</string>
-    <string name="app_icon_restart_title">Restart App</string>
-    <string name="app_icon_restart_message">Please restart the app for the icon change to take effect.</string>
-    <string name="app_icon_restart_now">Restart Now</string>
-    <string name="app_icon_restart_later">Later</string>
     
     <!-- Graph Export -->
     <string name="exporting">Exporting…</string>
@@ -1718,7 +1356,6 @@
     <string name="xlsx_export_success_message">Your spreadsheet has been created successfully and is ready to share</string>
     <string name="file_name">File Name</string>
     <string name="file_size">Size: %1$s</string>
-    <string name="pos_report_file_size">Size</string>
     <string name="graph_preview">Graph preview</string>
     <string name="share_graph">Share graph</string>
     <string name="open_with">Open with</string>
@@ -1742,36 +1379,17 @@
     <string name="pos_report_generate">Generate PDF</string>
     <string name="pos_report_generating">Generating PDF…</string>
     <string name="pos_report_preview_title">Report ready</string>
-    <string name="pos_report_preview_summary">%1$d POS sales · %2$s cash/card · %3$d transfers total</string>
     <string name="pos_report_share">Share report</string>
     <string name="pos_report_open">Open report</string>
     <string name="pos_report_save_as">Save as…</string>
     <string name="pos_report_preview_period">Period covered</string>
     <string name="pos_report_venue_scope_all">Total (all venues)</string>
     <string name="pos_report_venue_scope_global">Global</string>
-    <string name="pos_report_venue_label">Venue</string>
     <string name="pos_venue_global">Global</string>
     <string name="pos_venue_selector_label">Sales venue</string>
-    <string name="pos_venue_current">Current venue: %1$s</string>
     <string name="sales_item_venues_label">Sales venues</string>
-    <string name="sales_item_venues_hint">Select where this item is available for POS sales.</string>
-    <string name="active_volunteers_graph">Active Volunteers Graph</string>
     
     <!-- Tablet-specific strings (also in default locale for lint) -->
-    <string name="tablet_optimized">Optimized for tablet viewing</string>
-    <string name="large_screen_experience">Enhanced experience for large screens</string>
-    <string name="nav_dashboard_tablet">Dashboard Overview</string>
-    <string name="nav_guests_tablet">Guest List Management</string>
-    <string name="nav_volunteers_tablet">Volunteer Management</string>
-    <string name="nav_shifts_tablet">Shift Tracking</string>
-    <string name="nav_benefits_tablet">Benefits Overview</string>
-    <string name="nav_settings_tablet">Settings &amp; Configuration</string>
-    <string name="volunteer_manager_tablet">Comprehensive volunteer management system</string>
-    <string name="guest_list_management_tablet">Complete guest list management across all configured venues</string>
-    <string name="volunteer_benefits_overview_tablet">Detailed volunteer benefits and status tracking</string>
-    <string name="shift_tracking_tablet">Complete shift tracking and job management</string>
-    <string name="shield_optimized">Optimized for NVIDIA Shield tablets</string>
-    <string name="enhanced_touch_targets">Enhanced touch targets for better interaction</string>
     
     <!-- Easter Egg Games -->
     <string name="easter_egg_hextris">Hextris</string>
@@ -1792,9 +1410,6 @@
     
     <!-- Entry Validation -->
     <string name="validate_entry">Validate Entry</string>
-    <string name="validate_entry_description">This volunteer has an unused free entry benefit from a can't enjoy evening shift. Slide to confirm their entry.</string>
-    <string name="validate_entry_description_one_future">This volunteer has one future event entry left (single use). Slide to confirm this entry.</string>
-    <string name="validate_entry_description_n_remaining">This volunteer has %1$d future event entries left (single use). Slide to confirm one entry.</string>
     <string name="validate_entry_description_with_invites">Entry for the volunteer + %1$d guest(s). Slide to confirm.</string>
     <string name="validate_entry_description_solo">Solo entry (no guests). Slide to confirm.</string>
     <string name="slide_to_confirm">Slide to confirm entry</string>
@@ -1819,39 +1434,21 @@
     <string name="activity_one_year_ago">1 year ago</string>
     <string name="activity_years_ago">%1$d years ago</string>
     <string name="cleanup_to_delete_count">Will be deleted (%1$d)</string>
-    <string name="activity_status_active_today">Active (today)</string>
-    <string name="activity_status_active_days_ago">Active (%1$d days ago)</string>
-    <string name="activity_status_active_months_ago">Active (%1$d months ago)</string>
-    <string name="activity_status_inactive_years_ago">Inactive (%1$d years ago)</string>
     <string name="legend_badge_label">Legend</string>
 
     <!-- Billeterie Scanner -->
     <string name="billeterie_scanner_tap_to_activate">Tap to activate camera</string>
-    <string name="billeterie_scanner_tap_to_pause">Tap to pause</string>
-    <string name="billeterie_scanner_entry_approved">Entry Approved</string>
-    <string name="billeterie_scanner_entry_validated">Entry Validated!</string>
     <string name="billeterie_scanner_friend_entry_button">Single entry for a +1</string>
     <string name="billeterie_scanner_friend_entry_description_one">Uses one of this volunteer's single entries to let one more person in.</string>
     <string name="billeterie_scanner_friend_entry_description_many">Uses one of this volunteer's single entries to let %1$d more people in.</string>
     <string name="billeterie_scanner_friend_entry_validated">Single entry validated for a +1</string>
-    <string name="billeterie_scanner_scan_next">Scan Next</string>
-    <string name="billeterie_scanner_no_entry">No Entry</string>
-    <string name="billeterie_scanner_no_benefits">This person does not have entry benefits</string>
-    <string name="billeterie_scanner_guest_found">Guest Found</string>
-    <string name="billeterie_scanner_validate_ticket">Validate Ticket</string>
-    <string name="billeterie_scanner_ready">Ready to scan…</string>
-    <string name="billeterie_scanner_with_invites">+%1$d invitation(s)</string>
-    <string name="billeterie_scanner_error">Error</string>
     <string name="billeterie_scanner_scanned_org">Org: %1$s</string>
-    <string name="desktop_billeterie_webcam_section">QR code (webcam)</string>
     <string name="desktop_billeterie_nfc_section">NFC card reader</string>
-    <string name="desktop_billeterie_nfc_connected">Reader connected — ready to scan</string>
     <string name="desktop_billeterie_nfc_disconnected">No NFC reader detected — connect a USB or Bluetooth reader in Settings</string>
     <string name="desktop_billeterie_nfc_reading">Reading card…</string>
     <string name="desktop_billeterie_scan_next_shortcut">Enter ↵ to scan next person</string>
     <string name="desktop_billeterie_camera_stop">Stop webcam</string>
     <string name="desktop_qr_start_webcam">Start webcam</string>
-    <string name="desktop_qr_open_image">Open QR image…</string>
     <string name="desktop_qr_opening_camera">Opening camera…</string>
     <string name="desktop_qr_point_at_code">Hold the QR code in front of the camera</string>
     <string name="desktop_qr_opening_file_picker">Choose an image file…</string>
@@ -1880,32 +1477,18 @@
     <string name="admin_setup_create_guest_desc">Fill in the details for the new admin guest</string>
     <string name="admin_setup_create_volunteer_title">Create Admin Volunteer</string>
     <string name="admin_setup_create_volunteer_desc">Fill in the details for the new admin volunteer</string>
-    <string name="admin_setup_access_title">How will you sign in?</string>
-    <string name="admin_setup_access_desc">How would you like to log in as the first admin?</string>
-    <string name="admin_setup_access_explained">Pick one option below.\n\n• QR code — shows a code you scan from the welcome screen. Good for sharing with another organizer or phone.\n\n• NFC card — links a card or tag you tap on this device for quick admin access.</string>
     <string name="admin_setup_created_line">%1$s was added as an administrator.</string>
     <string name="admin_setup_done_title">You're all set</string>
     <string name="admin_setup_done_message">%1$s can open admin mode from the welcome screen using the option you chose. You can add or change methods later in the app.</string>
     <string name="admin_setup_btn_skip">Skip</string>
-    <string name="admin_setup_btn_qr">QR code</string>
-    <string name="admin_setup_btn_nfc">NFC card</string>
-    <string name="admin_setup_nfc_linked_title">NFC linked</string>
-    <string name="admin_setup_use_qr">Use QR Code</string>
-    <string name="admin_setup_use_qr_desc">Generate and share a QR code for admin login</string>
     <string name="admin_setup_use_nfc">Add NFC Card</string>
     <string name="admin_setup_use_nfc_desc">Assign an NFC card for admin login</string>
     <string name="admin_setup_creating">Creating admin…</string>
-    <string name="admin_setup_success">Admin created successfully!</string>
-    <string name="admin_setup_error">Failed to create admin: %1$s</string>
     <string name="admin_setup_qr_title">Admin QR Code</string>
     <string name="admin_setup_qr_description">This code identifies the admin profile you just created. Share it to set up another device, or scan it from the admin login screen.</string>
     <string name="admin_setup_qr_unavailable">Could not generate QR code. Try again or use NFC instead.</string>
-    <string name="admin_setup_qr_saved">I saved my QR code</string>
     <string name="admin_setup_qr_next_step_hint">Assign an NFC card for quick login, or tap Done and scan this QR code from the previous screen.</string>
-    <string name="admin_setup_access_required">Share or save the QR code, or assign an NFC card, before continuing.</string>
-    <string name="admin_setup_nfc_assigned">NFC card assigned! You can now use this card for admin login.</string>
     <string name="admin_setup_done">Done</string>
-    <string name="admin_setup_skip">Skip for Now</string>
     <string name="admin_setup_no_admin_warning">Warning: Without an admin, you won't be able to access admin mode.</string>
     <string name="no_admin_recovery_title">Restore admin access</string>
     <string name="no_admin_recovery_description">This institution has no administrator yet. Create one below, then sign in with its NFC card or QR code.</string>
@@ -1913,12 +1496,6 @@
     <string name="no_admin_recovery_create_admin">Create administrator</string>
 
     <!-- Local admin grant (Firebase only) -->
-    <string name="local_admin_section_title">App admin access</string>
-    <string name="local_admin_section_body">Local admin rights let this person open Admin mode with their NFC card or QR code. Only a Firebase organization admin, after scanning their own admin card, can grant or revoke this.</string>
-    <string name="local_admin_status_yes">%1$s already has local admin rights</string>
-    <string name="local_admin_status_no">%1$s does not have local admin rights</string>
-    <string name="local_admin_grant_button">Grant local admin rights</string>
-    <string name="local_admin_revoke_button">Revoke local admin rights</string>
     <string name="local_admin_grant_title">Grant local admin</string>
     <string name="local_admin_revoke_title">Revoke local admin</string>
     <string name="local_admin_grant_subtitle">Give %1$s the right to open Admin mode with their card or QR code.</string>
@@ -1943,43 +1520,11 @@
 
     <!-- Announcements -->
     <string name="settings_category_announcements">Announcements</string>
-    <string name="announcements_reception_title">Enable reception</string>
-    <string name="announcements_reception_description">Show or hide incoming announcements</string>
-    <string name="announcements_tracked_venues_title">Tracked venues</string>
-    <string name="announcements_tracked_venues_description">Select which venues to receive announcements from</string>
-    <string name="announcements_tracked_venues_all">All venues</string>
-    <string name="announcements_validity_title">Validity duration</string>
-    <string name="announcements_validity_description">Messages older than this duration will not be displayed</string>
-    <string name="announcements_validity_15min">15 minutes</string>
-    <string name="announcements_validity_30min">30 minutes</string>
-    <string name="announcements_validity_1h">1 hour</string>
-    <string name="announcements_validity_2h">2 hours</string>
-    <string name="announcements_validity_4h">4 hours</string>
-    <string name="announcements_non_admin_send_title">Allow non-admin sending</string>
-    <string name="announcements_non_admin_send_description">Let ticketing, the bar and the cloakroom send announcements</string>
     <string name="announcement_button_label">Make an announcement</string>
-    <string name="announcement_send_title">Send announcement</string>
-    <string name="announcement_destination_label">Destination venue(s)</string>
-    <string name="announcement_all_venues">All venues</string>
-    <string name="announcement_title_label">Recipient / Title</string>
-    <string name="announcement_title_placeholder">Short subject…</string>
-    <string name="announcement_message_label">Message</string>
-    <string name="announcement_message_placeholder">Message content…</string>
-    <string name="announcement_send_button">Send</string>
-    <string name="announcement_cancel_button">Cancel</string>
-    <string name="announcement_sending">Sending…</string>
-    <string name="announcement_sent_success">Announcement sent!</string>
-    <string name="announcement_sent_error">Failed to send announcement</string>
-    <string name="announcement_popup_title">Announcement</string>
-    <string name="announcement_popup_close">Close</string>
-    <string name="announcement_popup_from">From: %1$s</string>
 
     <!-- External NFC reader (USB PC/SC + optional Bluetooth ACR1255U-J1) -->
     <string name="settings_category_external_reader">NFC reader</string>
-    <string name="settings_category_pcsc_reader">USB NFC reader</string>
-    <string name="pcsc_reader_description">Connect an ACS ACR122U or compatible USB NFC reader. macOS and Windows include PC/SC support automatically; on Linux install and start pcscd.</string>
     <string name="desktop_external_reader_description">Plug in a USB ACS reader (recommended) or set up Bluetooth on Windows. Hold a card on the contactless side, then tap Test reader.</string>
-    <string name="desktop_nfc_no_reader">No reader detected yet. Plug in USB, or open First-time setup if this is a new installation.</string>
     <string name="desktop_nfc_usb_connected">USB connected</string>
     <string name="desktop_nfc_ble_connected">Bluetooth connected · ready</string>
     <string name="desktop_nfc_ble_not_ready">Bluetooth selected · not connected</string>
@@ -1994,14 +1539,11 @@
     <string name="desktop_nfc_setup_ble">Bluetooth (Windows only): install ACS Bluetooth PC/SC → pair in Windows Bluetooth → ACS Bluetooth Device Management Tool → Install → pick the reader here. Pairing alone is not enough.</string>
     <string name="desktop_nfc_advanced_title">Advanced / troubleshooting</string>
     <string name="desktop_nfc_advanced_hint">Only if Test reader fails: check which PC/SC interfaces Windows sees, or fix the USB driver stack.</string>
-    <string name="desktop_ble_supported_windows">Bluetooth (ACR1255U-J1): 1) Install the ACS Bluetooth PC/SC MSI. 2) Switch the reader to BT and pair in Windows. 3) Open ACS Bluetooth Device Management Tool and install the reader. 4) Confirm a BLE entry in List PC/SC. Prefer USB mode for door/POS on Windows.</string>
     <string name="desktop_ble_unsupported_macos">Bluetooth is not supported on macOS (no ACS BLE PC/SC driver). Use USB mode with the ACS USB driver instead.</string>
     <string name="desktop_ble_unsupported_linux">Bluetooth is not supported on Linux (no ACS BLE PC/SC driver). Use USB mode with pcscd and the ACS USB driver instead.</string>
     <string name="desktop_list_pcsc_readers">List PC/SC readers</string>
-    <string name="desktop_usb_reader_test_button">Test USB reader</string>
     <string name="desktop_acs_prefer_usb">Recommended: USB mode (hardware switch) is more reliable than Bluetooth for door and POS.</string>
     <string name="desktop_acs_windows_usb_banner">If the reader beeps but Test reader shows no UID: install ACS USB PC/SC, confirm a PICC interface, then Enable Escape Command if you are still on Microsoft CCID. Unplug/replug after enabling Escape.</string>
-    <string name="desktop_acs_ble_setup_steps">Bluetooth setup (Windows):\n1. Install ACS Bluetooth PC/SC MSI\n2. Pair the reader in Windows Bluetooth settings\n3. Run ACS Bluetooth Device Management Tool → Install\n4. Verify a BLE reader in List PC/SC\nPairing alone is not enough — without the Management Tool, the link often connects then drops.</string>
     <string name="desktop_acs_open_drivers">Download ACS drivers</string>
     <string name="desktop_acs_probe_drivers">Check USB driver</string>
     <string name="desktop_acs_enable_escape">Enable Escape Command (admin)</string>
@@ -2009,7 +1551,6 @@
     <string name="desktop_acs_escape_not_needed">ACS native driver is installed — Escape Command is only needed for Microsoft CCID. Hold a card on the PICC and use Test reader.</string>
     <string name="desktop_ble_paired_not_pcsc_tool_hint">Paired but not in PC/SC — run ACS Bluetooth Device Management Tool and install the reader</string>
     <string name="desktop_ble_reader_picker_subtitle">Pair the ACR1255U-J1 in Windows Bluetooth, then use ACS Bluetooth Device Management Tool so it appears in PC/SC. Prefer USB mode for door/POS.</string>
-    <string name="desktop_ble_reader_not_found">No ACR1255U-J1 reader found. Power it on, pair it in Bluetooth settings, install the ACS Bluetooth PC/SC driver, and run ACS Bluetooth Device Management Tool so the reader appears in PC/SC.</string>
     <string name="desktop_ble_reader_pcsc_ready">PC/SC ready</string>
     <string name="desktop_ble_reader_not_pcsc_ready">Paired · not in PC/SC yet</string>
     <string name="external_reader_description">Choose your external NFC reader here. It may appear in Android Bluetooth settings, but connect it from this screen so the app can use it.</string>
@@ -2036,13 +1577,8 @@
     <string name="ble_reader_other_truncated">Showing %1$d of %2$d devices (strongest signal first)</string>
     <string name="ble_reader_rssi_label">%1$d dBm</string>
     <string name="ble_reader_scanning">Scanning for Bluetooth devices…</string>
-    <string name="ble_reader_scanning_hint">Scan stays active while this dialog is open.</string>
-    <string name="ble_reader_show_all">Show all Bluetooth devices</string>
-    <string name="ble_reader_show_acr_only">Show ACR readers only</string>
     <string name="ble_reader_unnamed">Unnamed device</string>
     <string name="ble_reader_bonded_label">bonded</string>
-    <string name="ble_reader_row_subtitle">%1$s · %2$s</string>
-    <string name="ble_reader_row_subtitle_bonded">%1$s · %2$s · already paired</string>
     <string name="ble_reader_bluetooth_off">Bluetooth is off. Turn it on to scan for readers.</string>
     <string name="ble_reader_bluetooth_unavailable">Bluetooth is unavailable on this device.</string>
     <string name="ble_reader_scan_permission_denied">Bluetooth scan permission is required.</string>
@@ -2051,8 +1587,6 @@
     <string name="ble_reader_scanner_unavailable">Bluetooth Low Energy scanner is unavailable.</string>
     <string name="ble_reader_low_level_error">Bluetooth scan failed. Toggle Bluetooth off and on, then retry.</string>
     <string name="ble_reader_enable_bluetooth">Enable Bluetooth</string>
-    <string name="ble_reader_not_acr1255">Selected Bluetooth device is not an ACS ACR1255U-J1 reader.</string>
-    <string name="ble_reader_verification_inconclusive_saved">Reader check was inconclusive. Device saved anyway.</string>
 
     <!-- UI strings (shared components / desktop) -->
     <string name="noctulist_admin_title">NoctuList Admin</string>
@@ -2091,8 +1625,6 @@
     <string name="desktop_pcsc_no_ble_reader">No Bluetooth NFC reader in PC/SC.
 Pair the ACR1255U-J1 in system Bluetooth settings and install the ACS Bluetooth PC/SC driver.</string>
     <string name="desktop_pcsc_no_ble_reader_paired_hint">If the reader is already paired in Windows Bluetooth but missing from this list, install the ACS Bluetooth PC/SC MSI and use ACS Bluetooth Device Management Tool to install the reader into PC/SC.</string>
-    <string name="desktop_pcsc_no_card_on_reader">No card detected on reader</string>
-    <string name="desktop_pcsc_no_card_present">No card present</string>
     <string name="desktop_pcsc_no_reader">No PC/SC reader</string>
     <string name="desktop_pcsc_no_readers_found">No PC/SC readers found.</string>
     <string name="desktop_pcsc_no_readers_hint">No PC/SC readers found.
@@ -2113,35 +1645,12 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="desktop_pcsc_unavailable">PC/SC unavailable</string>
     <string name="desktop_pcsc_using_reader">Using: %1$s</string>
     <string name="desktop_pcsc_waiting_card">Waiting for card (up to %1$d s)…</string>
-    <string name="desktop_pcsc_waiting_removal">Waiting for card removal</string>
     <string name="desktop_usb_nfc_reader">USB NFC reader</string>
     <string name="done">Done</string>
     <string name="email_gmail_connect_activity_unavailable">Cannot connect: Activity context not available</string>
     <string name="email_gmail_connect_api">Connect Gmail API</string>
     <string name="email_gmail_connect_api_hint">Your Google account is saved. On Android TV and older devices, an additional authorization step is needed to connect the Gmail API.</string>
     <string name="pos_sale_complete_message">Sale complete</string>
-    <string name="rate_limit_action_auto_retry">The app will automatically retry with backoff</string>
-    <string name="rate_limit_action_check_quota">Check if other apps are using the same API quota</string>
-    <string name="rate_limit_action_reduce_freq">Consider reducing sync frequency in settings</string>
-    <string name="rate_limit_action_wait">Wait 1-2 minutes before trying again</string>
-    <string name="rate_limit_current_limits">Current API Limits:</string>
-    <string name="rate_limit_dialog_title">API Rate Limit Exceeded</string>
-    <string name="rate_limit_per_100_seconds">Per 100 seconds</string>
-    <string name="rate_limit_per_100_value">500 requests per project</string>
-    <string name="rate_limit_per_user_requests">Per user requests</string>
-    <string name="rate_limit_per_user_value">60 per minute per user</string>
-    <string name="rate_limit_read_requests">Read requests</string>
-    <string name="rate_limit_read_value">300 per minute per project</string>
-    <string name="rate_limit_retry_sync">Retry Sync</string>
-    <string name="rate_limit_tips_body">• Use manual sync instead of auto-sync during peak usage
-• Sync less frequently if you're hitting limits often
-• Check your Google Cloud Console for quota usage</string>
-    <string name="rate_limit_tips_title">Tips:</string>
-    <string name="rate_limit_too_many_requests">Too Many Requests</string>
-    <string name="rate_limit_wait_message">You've hit the Google Sheets API rate limit. Please wait 1-2 minutes before trying again.</string>
-    <string name="rate_limit_what_to_do">What to do:</string>
-    <string name="rate_limit_write_requests">Write requests</string>
-    <string name="rate_limit_write_value">300 per minute per project</string>
     <string name="theme_hue_label">Hue (rainbow): %1$d°</string>
     <string name="theme_luminosity_label">Brightness: %1$d%</string>
     <string name="theme_saturation_label">Saturation: %1$d%</string>
@@ -2149,9 +1658,7 @@ Place a card on the reader and test again to read a UID.</string>
     <!-- Temporary guests (Firebase) -->
     <string name="temp_guest_access_settings_title">Temporary guest accesses</string>
     <string name="temp_guest_access_settings_description">Special accesses (stage, backstage, VIP…) that temporary guests can be granted at this venue.</string>
-    <string name="temp_guest_access_no_venue">No active venue yet. Create one to define its accesses.</string>
     <string name="temp_guest_access_venue_empty">No special access for this venue.</string>
-    <string name="temp_guest_access_venue_count">%1$d access(es) configured.</string>
     <string name="temp_guest_access_add">New access</string>
     <string name="temp_guest_access_add_title">New access at %1$s</string>
     <string name="temp_guest_access_name_label">Access name</string>
@@ -2161,7 +1668,6 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="temp_guest_credits_setting_title">Credit accounts for temporary guests</string>
     <string name="temp_guest_credits_setting_description">Lets a temporary guest hold a bar balance, like a permanent guest. Off by default.</string>
     <string name="temp_guest_contact_email_label">Contact address</string>
-    <string name="temp_guest_contact_email_hint">Person who receives every QR code of this guest list.</string>
     <string name="temp_guest_venue_label">Venue</string>
     <string name="temp_guest_venue_placeholder">Choose a venue</string>
     <string name="temp_guest_access_person_label">Special accesses</string>
@@ -2171,10 +1677,7 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="date_shortcut_this_saturday">This Saturday</string>
     <string name="temp_guest_accesses_title">Authorized accesses</string>
     <string name="temp_guest_no_access">No special access</string>
-    <string name="temp_guest_entry_status_label">Entry</string>
     <string name="temp_guest_entry_validated_at">Entered at %1$s</string>
-    <string name="temp_guest_entry_not_yet">Not entered yet</string>
-    <string name="temp_guest_validate_entry">Validate entry</string>
     <string name="temp_guest_entry_single_use_hint">Single-use entry: once validated, this guest leaves today’s list.</string>
     <string name="temp_guest_email_tab">Temp Guest</string>
     <string name="temp_guest_send_choice_title">Which QR codes should be sent?</string>
@@ -2182,9 +1685,6 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="temp_guest_send_choice_all_description">One email with the %1$d QR codes of the night.</string>
     <string name="temp_guest_send_choice_single">This person only</string>
     <string name="temp_guest_send_choice_single_description">One QR code, to an address you enter now.</string>
-    <string name="temp_guest_scan_title">Temporary guest</string>
-    <string name="temp_guest_scan_already_used">Entry already used at %1$s</string>
-    <string name="temp_guest_scan_wrong_day">This guest list is not for today.</string>
     <string name="temp_guest_section_validated">Already in</string>
     <string name="temp_guest_validated_count">%1$d / %2$d validated</string>
     <string name="temp_guest_none_validated">Nobody has entered yet today.</string>
@@ -2192,9 +1692,6 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="temp_guest_email_subject_default">Your guest list QR codes</string>
     <string name="temp_guest_email_content_before_default">Hello!\n\nHere are the QR codes for your guest list. Forward each one to the person concerned, or show them at the entrance.</string>
     <string name="temp_guest_email_content_after_default">Each code is valid for a single entry. See you soon!</string>
-    <string name="temp_guest_send_choice_message">This guest list has several people.</string>
-    <string name="temp_guest_scan_venue">Venue</string>
-    <string name="temp_guest_scan_no_access">No special access at this venue.</string>
     <string name="temp_guest_entry_validated_short">Entered</string>
     <string name="guest_form_create">Create a form</string>
     <string name="guest_form_create_title">Artist guest list form</string>
@@ -2225,7 +1722,6 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="guest_form_prefill_email">Prefill email</string>
     <string name="guest_form_prefill_phone">Prefill emergency phone</string>
     <string name="guest_form_offered_access">Accesses they may request</string>
-    <string name="guest_form_offered_access_hint">A request is never a guarantee — you decide on the night.</string>
     <string name="guest_form_access_max_requests">Max. requests</string>
     <string name="guest_form_access_max_requests_hint">Empty = no extra limit (beyond the maximum number of people).</string>
     <string name="guest_form_create_action">Create the form</string>
@@ -2236,7 +1732,6 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="guest_form_link_copied">Copied</string>
     <string name="guest_form_pending_title">Guest list to review</string>
     <string name="guest_form_pending_one">%1$s sent their guest list</string>
-    <string name="guest_form_pending_many">%1$d guest lists waiting</string>
     <string name="guest_form_pending_cta">Tap to review</string>
     <string name="guest_form_review_title">Review — %1$s</string>
     <string name="guest_form_review_response_hint">One response from a multi-response form. Accepting or refusing closes only this answer.</string>
@@ -2248,7 +1743,6 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="guest_form_export">Export the form site</string>
     <string name="guest_form_export_done">Zip saved. Unzip it, then run the commands below.</string>
     <string name="guest_form_export_android">Publishing requires a computer. Open this guide in NoctuList on desktop, export the zip, then continue from step 3.</string>
-    <string name="guest_form_deploy_commands">npm install -g firebase-tools\nfirebase login\nfirebase deploy --only hosting --project YOUR_PROJECT_ID</string>
     <string name="firebase_tutorial_server_optional_status">Settings, Online, Public site then shows “Automatic processing is on” as soon as the server has handled a first registration or request.</string>
     <string name="guest_form_step1">1. In Settings → Firebase → optional features, enable artist guest list forms or the volunteer portal.</string>
     <string name="guest_form_step2">2. On a computer, tap “Export the form site”, save the zip and unzip it. The folder must contain index.html and firebase.json.</string>
@@ -2283,7 +1777,6 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="guest_form_save_action">Save changes</string>
     <string name="guest_form_management_title">Guest list forms</string>
     <string name="guest_form_management_description">Open forms, answers waiting for review, and forms closed in the last 48 hours.</string>
-    <string name="guest_form_manage">Manage forms</string>
     <string name="guest_form_search_placeholder">Search artist, event or venue</string>
     <string name="guest_form_filter_open">Open</string>
     <string name="guest_form_filter_pending">Pending</string>
@@ -2376,7 +1869,6 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="portal_google_other">This domain does not use Google Workspace</string>
     <string name="portal_google_not_found">Domain not found</string>
     <string name="portal_google_error">Could not verify, please try again</string>
-    <string name="portal_google_enable">Let volunteers sign in with a Google account</string>
     <string name="portal_google_needs_domain">Add at least one domain so volunteers can sign in with Google</string>
     <string name="portal_google_scope_all">All Google accounts</string>
     <string name="portal_google_scope_internal">Association Google accounts only</string>
@@ -2394,7 +1886,6 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="portal_google_template_empty">Write a rule to turn this on</string>
     <string name="portal_google_template_save">Save</string>
     <string name="portal_show_logo">Show the association logo</string>
-    <string name="portal_show_logo_hint">Next to the association name at the top of the volunteer portal. The logo is the one set in Settings, E-mail.</string>
     <string name="volunteer_portal_qr_enabled">Show the QR code in the volunteer space</string>
     <string name="certificate_enabled">Volunteer certificate</string>
     <string name="certificate_edit">Edit the certificate</string>
@@ -2496,8 +1987,6 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="certificate_too_large">The certificate is too heavy to save (over 400,000 characters). A lighter signature image or shorter texts will fit.</string>
     <string name="certificate_leave_unsaved">Leave without saving? The changes made here will be lost.</string>
     <string name="certificate_leave">Leave</string>
-    <string name="certificate_review_card_title">Certificates to review (%1$d)</string>
-    <string name="certificate_review_requested_on">Requested on %1$s</string>
     <string name="certificate_review_period_value">%1$s to %2$s</string>
     <string name="certificate_review_sending">Sending</string>
     <string name="certificate_review_stuck">Sending stuck</string>
@@ -2545,11 +2034,8 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="setup_google_redirects">Authorized redirect URIs</string>
     <string name="setup_google_origins">Authorized JavaScript origins</string>
     <string name="setup_google_test">To test, sign in to NoctuSpace with a Google account allowed in Settings, Online, Google sign-in.</string>
-    <string name="portal_add_choice_title">Add a volunteer</string>
     <string name="portal_add_choice_fill">Fill in the profile myself</string>
-    <string name="portal_add_choice_fill_desc">Enter the details now. You can open their portal access at the same time.</string>
     <string name="portal_add_choice_link">Send a registration form</string>
-    <string name="portal_add_choice_link_desc">The volunteer fills in their own details and chooses a password.</string>
     <string name="portal_signup_link_title">Registration form</string>
     <string name="portal_signup_link_body">Send this single-use link to the new volunteer. It stays valid for 7 days. Their profile appears here as soon as they submit it.</string>
     <string name="portal_signup_link_creating">Creating the link…</string>
@@ -2561,9 +2047,6 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="portal_create_access_toggle">Create a volunteer portal access</string>
     <string name="portal_create_access_toggle_desc">A password is generated and shown once; the volunteer also receives an e-mail to choose their own.</string>
     <string name="portal_access_title">Volunteer portal</string>
-    <string name="portal_access_status_none">No portal access</string>
-    <string name="portal_access_status_pending">Access open, waiting for the first sign-in</string>
-    <string name="portal_access_status_active">Access active</string>
     <string name="portal_access_create">Create portal access</string>
     <string name="portal_access_reset">Send a password reset link</string>
     <string name="portal_access_revoke">Remove portal access</string>
@@ -2575,7 +2058,6 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="portal_access_failed">Portal access could not be created (%1$s).</string>
     <string name="portal_access_existing">An account already exists for %1$s. The portal opens at their next sign-in. Use the button below to send a link to choose a new password.</string>
     <string name="portal_access_admin_note">Admin volunteers cannot request their QR code from the portal.</string>
-    <string name="portal_access_email_note">Changing the e-mail here does not change the address used to sign in.</string>
     <string name="portal_password_title">Portal access created</string>
     <string name="portal_password_body">Give this password to %1$s. It is shown only once. They can change it on the portal.</string>
     <string name="portal_password_copy">Copy</string>
@@ -2794,7 +2276,6 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="sync_online_site_not_published">Site not published yet</string>
     <string name="sync_online_processing_active">Automatic processing active, last run %1$s</string>
     <string name="sync_online_processing_inactive">Automatic processing inactive</string>
-    <string name="sync_online_features_title">Features</string>
     <string name="sync_online_guest_forms">Guest list forms</string>
     <string name="sync_online_billeterie_validates">The box office approves the forms</string>
     <string name="sync_online_portal_validates">The portal approves the forms</string>
@@ -3025,7 +2506,6 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="sales_filter_status_all">All</string>
     <string name="sales_filter_status_active">Active</string>
     <string name="sales_filter_status_inactive">Inactive</string>
-    <string name="sales_filter_category_label">Category</string>
     <string name="sales_filter_uncategorized">No category</string>
     <string name="sales_filter_venue_label">Venue</string>
     <string name="sales_filter_more">More filters</string>
@@ -3074,7 +2554,6 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="guest_list_pdf_empty">Nobody with these settings</string>
     <string name="guest_list_pdf_name">Name</string>
     <string name="guest_list_pdf_plus_ones">+1</string>
-    <string name="guest_list_pdf_type">Type</string>
     <string name="guest_list_pdf_remark">Remark</string>
     <string name="guest_list_pdf_type_guest">Guest</string>
     <string name="guest_list_pdf_type_volunteer">Volunteer</string>
@@ -3186,12 +2665,10 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="cloakroom_currently_lost">Lost cards</string>
     <string name="cloakroom_choose_venue">Choose the venue</string>
     <string name="cloakroom_no_cards_for_venue">No cards for this venue. Add them in Admin, Catalog and venues, Cloakroom.</string>
-    <string name="cloakroom_settings_title">Cloakroom settings</string>
     <string name="cloakroom_setting_venue">Venue</string>
     <string name="cloakroom_setting_sound">Sound on scan</string>
     <string name="cloakroom_setting_vibration">Vibration on scan</string>
     <string name="cloakroom_inventory">Inventory</string>
-    <string name="cloakroom_inventory_progress">%1$d of %2$d</string>
     <string name="cloakroom_inventory_missing">Missing</string>
     <string name="cloakroom_inventory_lost_or_empty">Already lost or without card</string>
     <string name="cloakroom_inventory_unexpected">Unexpected cards</string>
@@ -3199,7 +2676,6 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="cloakroom_inventory_finish_confirm">Finish and clear this inventory?</string>
     <string name="cloakroom_management_title">Cloakroom</string>
     <string name="cloakroom_management_description">NFC cards of each venue</string>
-    <string name="manage_cloakroom">Manage cards</string>
     <string name="cloakroom_assign_new_card">Assign a new card</string>
     <string name="cloakroom_reject_loss">Not lost</string>
     <string name="cloakroom_add_numbers">Add numbers</string>
@@ -3656,7 +3132,6 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="settings_child_venues">Venues</string>
     <string name="settings_child_guest_forms">Guest list forms</string>
     <string name="settings_child_site">Public site</string>
-    <string name="settings_child_features">Features</string>
     <string name="settings_child_online_guests">Guests</string>
     <string name="settings_child_online_portal">NoctuSpace</string>
     <string name="settings_child_online_google">Google sign-in</string>
@@ -4247,11 +3722,7 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="profile_entry_done">Entry validated</string>
     <string name="profile_same_list">Same list</string>
     <string name="profile_not_yet">Not yet</string>
-    <string name="profile_contact_email">Contact address</string>
-    <string name="profile_contact_phone">Contact phone</string>
-    <string name="profile_list">List</string>
     <string name="profile_discount">Discount</string>
-    <string name="profile_contact">Contact</string>
     <string name="profile_card_remove_confirm">Remove this card from the profile?</string>
     <string name="profile_balance">Balance</string>
     <string name="profile_transfers">Transfers</string>
@@ -4353,11 +3824,7 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="gl_keep">Keep</string>
     <string name="gl_menu_signup_link">Send the signup form</string>
     <string name="gl_history">History</string>
-    <string name="gl_rail_can_enter">can enter</string>
-    <string name="gl_rail_temporaries">temporaries</string>
-    <string name="gl_rail_entered">Temporaries in</string>
     <string name="gl_rail_entered_value">%1$d of %2$d</string>
-    <string name="gl_all_in">Everyone is in</string>
     <string name="gl_rail_lists">Lists of the day</string>
     <string name="gl_rail_no_list">No list this day.</string>
     <string name="gl_rail_live">Right now</string>
@@ -4389,7 +3856,6 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="dashboard_nothing_planned">Nothing planned yet</string>
     <string name="dashboard_temporary_one">1 temporary guest</string>
     <string name="dashboard_temporary_other">%1$d temporary guests</string>
-    <string name="dashboard_counter">Counter</string>
     <string name="dashboard_credits_week">Credits used in the last 7 days</string>
     <string name="dashboard_cash_card">Cash and card</string>
     <string name="dashboard_credits_used">Credits used</string>
@@ -4411,8 +3877,6 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="dashboard_go_to">Go to</string>
     <string name="dashboard_export_chart">Export</string>
     <string name="dashboard_about_chart">About this chart</string>
-    <string name="dashboard_counter_add">Add a person</string>
-    <string name="dashboard_counter_remove">Remove a person</string>
     <string name="dashboard_counter_reset">Hold to reset</string>
     <string name="dashboard_guest_list">Guest list</string>
     <string name="dashboard_enlarge_chart">Enlarge</string>
@@ -4428,13 +3892,10 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="dashboard_highest_purchase_empty">No purchase paid only with credits in this period</string>
     <string name="billetterie_chip_temporary">Temporary guest</string>
     <string name="billetterie_entry_tonight">Entry allowed</string>
-    <string name="billetterie_already_entered">Already in</string>
     <string name="billetterie_scan_next_in">Scan next · %1$d s</string>
     <string name="billetterie_search_placeholder">No code? Search a name</string>
     <string name="billetterie_search_empty">Nobody matches.</string>
-    <string name="billetterie_temp_entered_short">%1$d / %2$d temp.</string>
     <string name="billetterie_stat_temp_entered">Temporary guests in</string>
-    <string name="billetterie_stat_on_list">On the list</string>
     <string name="billetterie_auto_return_title">Back to the scanner automatically</string>
     <string name="billetterie_auto_return_description">After a verdict, go back to scanning on its own. Touching the screen stops it.</string>
     <string name="billetterie_auto_return_never">Never</string>
@@ -4463,17 +3924,11 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="billetterie_no_entry_benefit">This person has no entry benefit</string>
     <string name="billetterie_scan_next">Scan next</string>
     <string name="billetterie_banner_not_yet">Not in yet</string>
-    <string name="billetterie_banner_validate_below">Validate the entry at the bottom</string>
     <string name="billetterie_banner_entered_at">Already in since %1$s</string>
     <string name="billetterie_banner_on_list">Entry allowed</string>
     <string name="billetterie_banner_unique">Single entry to use</string>
     <string name="billetterie_banner_no_entry">No entry</string>
-    <string name="billetterie_fact_invitations">Invitations</string>
-    <string name="billetterie_fact_none">None</string>
     <string name="billetterie_fact_discount">Discount</string>
-    <string name="billetterie_fact_list">List</string>
-    <string name="billetterie_fact_rank">Rank</string>
-    <string name="billetterie_fact_benefits">Benefits</string>
     <string name="billetterie_list_of">List %1$s</string>
     <string name="billetterie_filter_everyone">Everyone</string>
     <string name="billetterie_filter_volunteers">Volunteers</string>
@@ -4484,28 +3939,14 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="billetterie_col_venue">Venue</string>
     <string name="billetterie_tonight">Today</string>
     <string name="billetterie_pick_person">Choose someone on the list to see what to do.</string>
-    <string name="billetterie_all_venues">All venues</string>
     <string name="billetterie_all_rooms">All rooms</string>
     <string name="billetterie_volunteer_rank">Volunteer · %1$s</string>
-    <string name="billetterie_counter_title">People counter</string>
-    <string name="billetterie_counter_in_room">in the room</string>
-    <string name="billetterie_counter_long_press">Long press ±10 people</string>
-    <string name="billetterie_counter_short">Counter · %1$s</string>
     <string name="billetterie_stat_volunteers">Volunteers</string>
     <string name="billetterie_stat_permanent">Permanent</string>
-    <string name="billetterie_without_plus_one">without +1</string>
-    <string name="billetterie_evening_until">Night of the %1$d, until %2$d h</string>
-    <string name="billetterie_on_list_count">%1$d on the list</string>
-    <string name="billetterie_search_tonight">Search a name</string>
     <string name="billetterie_pos_subtitle">POS</string>
-    <string name="billetterie_click_to_pause">Click to pause</string>
-    <string name="billetterie_tap_to_pause">Tap to pause</string>
-    <string name="billetterie_present_code">Show the QR code or the card</string>
     <string name="billetterie_nfc_active">NFC on</string>
     <string name="billetterie_nfc_hint">Hold the card to the back of the phone</string>
     <string name="billetterie_camera">Camera</string>
-    <string name="billetterie_card_reader">Card reader</string>
-    <string name="billetterie_pick_name_hint">Pick the name: the verdict opens as after a scan.</string>
     <string name="billetterie_unique_how_many">How many people come in, %1$s included?</string>
     <string name="billetterie_unique_uses_plus">Uses 1 entry +%1$d · %2$d left after</string>
     <string name="billetterie_unique_uses">Uses 1 entry · %1$d left after</string>
@@ -4513,31 +3954,18 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="billetterie_unique_done_one">1 person · %1$d single entries left</string>
     <string name="billetterie_chip_unique_one">1 single entry</string>
     <string name="billetterie_chip_uniques">%1$d single entries</string>
-    <string name="billetterie_plus_one_unique">+1 with a single entry</string>
     <string name="billetterie_swipe_validate">Swipe to validate</string>
-    <string name="billetterie_validate_entry">Validate the entry</string>
     <string name="billetterie_search_the_name">Search the name</string>
-    <string name="billetterie_fact_same_list">Same list</string>
     <string name="billetterie_fact_entered_of">%1$d / %2$d in</string>
-    <string name="billetterie_fact_date">Date</string>
-    <string name="billetterie_evening_view">Today at a glance</string>
-    <string name="billetterie_camera_ready">Camera ready</string>
     <string name="billetterie_reader_connected">Card reader connected</string>
-    <string name="billetterie_synced">Synced</string>
     <string name="billetterie_scanner_subtitle">QR code, card or name</string>
-    <string name="billetterie_guestlist_subtitle">Everyone expected today</string>
     <string name="billetterie_tonight_count">%1$d on the list</string>
     <string name="billetterie_temp_entered_lower">temp. in</string>
     <string name="billetterie_on_list_lower">on the list</string>
     <string name="billetterie_volunteers_lower">volunteers</string>
     <string name="billetterie_permanent_lower">permanent</string>
-    <string name="billetterie_temp_short_label">Temp. in</string>
     <string name="billetterie_on_list_tonight">on the list</string>
-    <string name="billetterie_temps_entered_lower">temporary guests in</string>
-    <string name="billetterie_unique_how_many_extra">How many people come with %1$s in total?</string>
     <string name="billetterie_unique_uses_n">Uses %1$d entries · %2$d left after</string>
-    <string name="billetterie_fact_companions">Companions</string>
-    <string name="billetterie_companions_none">None</string>
     <string name="billetterie_companions_possible">+%1$d possible companions</string>
     <string name="billetterie_people_count">%1$d people</string>
     <string name="billetterie_internal_credits">Internal credits</string>
@@ -4732,14 +4160,12 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="billetterie_banner_unique_at_friend">Entry at %1$s with 1 friend</string>
     <string name="billetterie_banner_unique_at_friends">Entry at %1$s with %2$d friends</string>
     <string name="billetterie_unique_left_one">1 single entry left</string>
-    <string name="billetterie_add_friend">+ Let a friend in</string>
     <string name="billetterie_friend_of">Friend of %1$s · %2$s</string>
     <string name="billetterie_swipe_enter_n">Swipe to let %1$d in</string>
     <string name="billetterie_last_entries">Latest entries</string>
     <string name="billetterie_no_entries_tonight">No one has come in yet today</string>
     <string name="billetterie_entries_tonight_title">Today's entries</string>
     <string name="billetterie_entry_friend_of">Friend of %1$s</string>
-    <string name="billetterie_of_list_entered">in, out of %1$d expected</string>
     <string name="billetterie_people_in_one">in</string>
     <string name="billetterie_people_in">in</string>
     <string name="stats_section_entries">Entries</string>

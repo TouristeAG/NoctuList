@@ -2,7 +2,6 @@ package com.eventmanager.app.ui.components
 
 import com.eventmanager.app.ui.components.admin.adminMotionOn
 import com.eventmanager.app.platform.LocalPlatformContext
-import com.eventmanager.app.platform.PlatformFileManager
 import com.eventmanager.app.platform.isDesktop
 import com.eventmanager.app.resources.Res
 import com.eventmanager.app.resources.*
@@ -32,16 +31,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -52,40 +46,29 @@ import com.eventmanager.app.data.models.*
 import com.eventmanager.app.data.utils.GuestListOccupancy
 import java.text.SimpleDateFormat
 import java.util.*
-import java.util.concurrent.TimeUnit
 import java.lang.ThreadLocal as JavaThreadLocal
-import kotlin.math.round
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.foundation.Image
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.unit.IntSize
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.CoroutineScope
 import com.eventmanager.app.ui.utils.isTablet
 import java.io.File
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.border
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import com.eventmanager.app.data.sync.settingsManagerFor
@@ -3394,34 +3377,6 @@ internal fun formatGraphDateLabel(timePeriod: TimePeriod, startTime: Long, now: 
             }
         }
     }
-}
-
-/**
- * Calculates the nearest data point to a given x position on the graph
- * Returns a Pair of (pointIndex, pointValue)
- */
-private fun calculateNearestPoint(xPosition: Float, width: Float, dataPoints: List<DataPoint>): Pair<Int, Float> {
-    if (dataPoints.isEmpty()) return Pair(-1, 0f)
-    
-    val xPercent = (xPosition / width).coerceIn(0f, 1f)
-    val pointIndex = (xPercent * (dataPoints.size - 1).toFloat()).toInt()
-        .coerceIn(0, dataPoints.size - 1)
-    
-    // Check if we should use the next point for better accuracy
-    val nextIndex = pointIndex + 1
-    val nearestIndex = if (nextIndex < dataPoints.size) {
-        val currentDistance = kotlin.math.abs(
-            (pointIndex.toFloat() / (dataPoints.size - 1).toFloat()) - xPercent
-        )
-        val nextDistance = kotlin.math.abs(
-            (nextIndex.toFloat() / (dataPoints.size - 1).toFloat()) - xPercent
-        )
-        if (nextDistance < currentDistance) nextIndex else pointIndex
-    } else {
-        pointIndex
-    }
-    
-    return Pair(nearestIndex, dataPoints[nearestIndex].value)
 }
 
 /**

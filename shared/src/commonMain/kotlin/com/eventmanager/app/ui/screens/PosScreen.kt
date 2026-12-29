@@ -26,7 +26,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.rememberScrollState
@@ -67,7 +66,6 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -75,17 +73,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
-import androidx.compose.ui.zIndex
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import com.eventmanager.app.data.models.*
 import com.eventmanager.app.data.remote.BackendType
 import com.eventmanager.app.data.remote.MultiOrgMerge
 import com.eventmanager.app.data.remote.isStoredProfilePhotoRef
 import com.eventmanager.app.data.remote.resolvedProfilePhotoPath
-import com.eventmanager.app.data.nfc.NfcUid
 import com.eventmanager.app.data.sync.SettingsManager
 import com.eventmanager.app.data.utils.DepositReturnPolicy
 import com.eventmanager.app.data.utils.PosCartLine
@@ -291,7 +286,6 @@ private data class PosPendingProfileSwitch(
     val displayName: String,
 )
 
-private val PosCardShape = RoundedCornerShape(16.dp)
 private val PosTileShape = RoundedCornerShape(14.dp)
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -1553,8 +1547,6 @@ private fun PosKeypad(onKey: (String) -> Unit, keyHeight: Dp) {
         }
     }
 }
-
-private fun String.normalizeNfc() = NfcUid.normalize(this)
 
 internal sealed class PosResultState {
     data class Success(val result: com.eventmanager.app.data.utils.PosSaleResult) : PosResultState()

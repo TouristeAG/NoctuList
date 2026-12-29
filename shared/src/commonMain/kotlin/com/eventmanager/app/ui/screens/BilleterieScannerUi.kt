@@ -1,62 +1,33 @@
 package com.eventmanager.app.ui.screens
 
-import com.eventmanager.app.ui.utils.entryPerkText
 import com.eventmanager.app.ui.components.KeepScreenAwakeToggle
 import com.eventmanager.app.ui.components.KeepAwakeSpace
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.eventmanager.app.ui.components.FirebaseOrgSwitcher
 import com.eventmanager.app.ui.components.FirebaseOrgSwitcherPlacement
 import com.eventmanager.app.ui.viewmodel.EventManagerViewModel
 import com.eventmanager.app.data.models.*
-import com.eventmanager.app.data.remote.resolvedProfilePhotoPath
 import com.eventmanager.app.resources.Res
 import com.eventmanager.app.resources.*
 import com.eventmanager.app.ui.components.NfcUidMatchOption
 import com.eventmanager.app.ui.components.OrgColorDot
 import com.eventmanager.app.ui.components.ScannerMatch
-import com.eventmanager.app.ui.components.ScannerIdentityCard
-import com.eventmanager.app.ui.components.EntryConfirmControl
-import com.eventmanager.app.ui.components.ScannerFriendEntryPanel
-import com.eventmanager.app.ui.components.ScannerFriendEntryStacked
-import com.eventmanager.app.ui.components.ScannerFriendEntryToggle
-import com.eventmanager.app.ui.components.rememberScannerFriendEntryState
-import com.eventmanager.app.ui.components.VolunteerFutureEntriesSection
 import com.eventmanager.app.ui.screens.billetterie.*
-import com.eventmanager.app.ui.components.temporaryEntryValidatedLabel
-import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 
 internal val SuccessGreen = Color(0xFF1B5E20)
 internal val ErrorRed = Color(0xFFB71C1C)
 /** Re-scan of a temporary guest whose single-use entry is already spent. */
 internal val TemporaryGuestUsedAmber = Color(0xFF8D6E00)
-internal val ScannerDark = Color(0xFF121212)
 internal val ScannerCardDark = Color(0xFF1E1E1E)
 
 sealed class BilleterieScanResult {
@@ -219,25 +190,6 @@ fun BilleterieScannerScanningScreen(
     }
 }
 
-/** "Faire une annonce" on the dark scanner. */
-@Composable
-fun ScannerAnnounceButton(onClick: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .height(52.dp)
-            .clip(RoundedCornerShape(18.dp))
-            .background(VerdictColors.ScannerCard)
-            .border(1.dp, VerdictColors.ScannerLine, RoundedCornerShape(18.dp))
-            .clickable(onClick = onClick),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
-    ) {
-        Icon(Icons.Default.Campaign, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
-        Text(stringResource(Res.string.announcement_button_label), fontWeight = FontWeight.SemiBold, color = Color.White)
-    }
-}
-
 fun BilleterieScanResult.scannedFirebaseOrgId(): String? = when (this) {
     is BilleterieScanResult.FreeEntry -> volunteer.firebaseOrgId.takeIf { it.isNotBlank() }
     is BilleterieScanResult.TicketsAvailable -> volunteer.firebaseOrgId.takeIf { it.isNotBlank() }
@@ -382,11 +334,3 @@ fun BilleterieDuplicateUidPickerDialog(
     )
 }
 
-@Composable
-fun buildBilleterieScannerPerkTexts(benefit: Benefit, excludeFreeEntry: Boolean): List<String> =
-    listOfNotNull(
-        entryPerkText(benefit, includeFreeEntry = !excludeFreeEntry),
-        if (benefit.drinkTokens > 0) stringResource(Res.string.drink_tokens, benefit.drinkTokens) else null,
-        if (benefit.barDiscount > 0) stringResource(Res.string.bar_discount, benefit.barDiscount) else null,
-        if (benefit.extraordinaryBenefits) stringResource(Res.string.extraordinary_benefits) else null,
-    )
