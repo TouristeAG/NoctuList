@@ -59,6 +59,7 @@ class BilleterieTonightEntriesTest {
         assertEquals(2, all.permanent)
         assertEquals(4, all.plusOneIn)
         assertEquals(4, all.plusOne)
+        assertEquals(3, all.plusOnePlanned)
         assertEquals(all.people, all.volunteersIn + all.permanentIn + all.temporaryIn + all.plusOneIn)
 
         // A chosen venue: only the people of that list count.

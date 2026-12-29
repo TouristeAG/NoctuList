@@ -70,6 +70,8 @@ data class BilleterieEntriesFigures(
     val temporary: Int,
     val plusOneIn: Int = 0,
     val plusOne: Int = 0,
+    /** The +n written on the list; 0 means no +1 was planned, so the +1 tile shows only who came. */
+    val plusOnePlanned: Int = 0,
 )
 
 /** Entries of tonight's night key, newest first. */
@@ -164,6 +166,7 @@ fun billeterieEntriesFigures(
         temporary = temporaryShown,
         plusOneIn = plusOneIn,
         plusOne = plusOneShown,
+        plusOnePlanned = plusOne,
     )
 }
 
@@ -184,8 +187,9 @@ private fun EntriesTitle(title: String, trailing: (@Composable () -> Unit)? = nu
 }
 
 /**
- * "Ce soir": N people in out of M on the list, a bar in four colours (each part filled by who of
- * that group is in), then the four groups as "x / y" (two lines of two when narrow).
+ * "Aujourd'hui": N people in (+1 included), a bar in four colours (each part filled by who of
+ * that group is in), then the four groups as "x / y" (two lines of two when narrow). The +1 tile
+ * has no total when the list planned no +n.
  */
 @Composable
 fun BilleterieTonightEntriesCard(figures: BilleterieEntriesFigures, size: HomeSize, modifier: Modifier = Modifier) {
@@ -204,7 +208,7 @@ fun BilleterieTonightEntriesCard(figures: BilleterieEntriesFigures, size: HomeSi
                 color = if (figures.people > 0) ok else scheme.onSurface,
             )
             Text(
-                stringResource(Res.string.billetterie_of_list_entered, figures.onList),
+                stringResource(if (figures.people == 1) Res.string.billetterie_people_in_one else Res.string.billetterie_people_in),
                 style = MaterialTheme.typography.titleMedium,
                 color = scheme.onSurface.copy(alpha = 0.8f),
                 maxLines = 1,
@@ -235,7 +239,7 @@ fun BilleterieTonightEntriesCard(figures: BilleterieEntriesFigures, size: HomeSi
             { m -> EntriesFigure(figures.volunteersIn, figures.volunteers, stringResource(Res.string.billetterie_filter_volunteers), BilleterieDotColors.Volunteer, phone, m) },
             { m -> EntriesFigure(figures.permanentIn, figures.permanent, stringResource(Res.string.billetterie_filter_permanent), BilleterieDotColors.Permanent, phone, m) },
             { m -> EntriesFigure(figures.temporaryIn, figures.temporary, stringResource(Res.string.billetterie_filter_temporary), BilleterieDotColors.Temporary, phone, m) },
-            { m -> EntriesFigure(figures.plusOneIn, figures.plusOne, stringResource(Res.string.stats_entries_plus_one), BilleterieDotColors.PlusOne, phone, m) },
+            { m -> EntriesFigure(figures.plusOneIn, figures.plusOne.takeIf { figures.plusOnePlanned > 0 }, stringResource(Res.string.stats_entries_plus_one), BilleterieDotColors.PlusOne, phone, m) },
         )
         // Four tiles on one line when they have room for their names, else two lines of two.
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -252,7 +256,7 @@ fun BilleterieTonightEntriesCard(figures: BilleterieEntriesFigures, size: HomeSi
 }
 
 @Composable
-private fun EntriesFigure(inside: Int, total: Int, label: String, dot: Color, phone: Boolean, modifier: Modifier = Modifier) {
+private fun EntriesFigure(inside: Int, total: Int?, label: String, dot: Color, phone: Boolean, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     Column(
         modifier.clip(RoundedCornerShape(16.dp)).background(billeterieHomeTileColor()).padding(horizontal = if (phone) 12.dp else 16.dp, vertical = 10.dp),
@@ -260,7 +264,7 @@ private fun EntriesFigure(inside: Int, total: Int, label: String, dot: Color, ph
     ) {
         Row(verticalAlignment = Alignment.Bottom) {
             Text("$inside", style = if (phone) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = if (inside > 0) positiveColor() else scheme.onSurface)
-            Text(" / $total", style = MaterialTheme.typography.titleSmall, color = scheme.onSurface.copy(alpha = 0.7f), modifier = Modifier.padding(bottom = 2.dp))
+            if (total != null) Text(" / $total", style = MaterialTheme.typography.titleSmall, color = scheme.onSurface.copy(alpha = 0.7f), modifier = Modifier.padding(bottom = 2.dp))
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Box(Modifier.size(9.dp).clip(RoundedCornerShape(3.dp)).background(dot))
