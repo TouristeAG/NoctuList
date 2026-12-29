@@ -520,7 +520,7 @@
     <string name="billeterie_stat_total_without_invites">Sur la liste (sans +1)</string>
     <string name="billeterie_desktop_back">Accueil</string>
     <string name="billeterie_desktop_actions_label">Actions rapides</string>
-    <string name="billeterie_desktop_overview_label">Vue du soir</string>
+    <string name="billeterie_desktop_overview_label">Vue du jour</string>
     <string name="billeterie_desktop_guest_list_hint">Parcourir, chercher et gérer les entrées</string>
     <string name="billeterie_desktop_scanner_hint">Valider billets et avantages à l'entrée</string>
     <string name="billeterie_button_guest_list">Guest List</string>
@@ -938,19 +938,19 @@
     <string name="temp_guest_event_date_label">Date de l’événement</string>
     <string name="temp_guest_contact_phone_label">Numéro de téléphone d’urgence</string>
     <string name="temp_guest_chip_label">Temp</string>
-    <string name="temp_guest_timeline_button">Soirée · Futurs · Historique</string>
-    <string name="temp_guest_timeline_title">Soirée · Futurs · Historique</string>
+    <string name="temp_guest_timeline_button">Aujourd’hui · Futurs · Historique</string>
+    <string name="temp_guest_timeline_title">Aujourd’hui · Futurs · Historique</string>
     <string name="temp_guest_tab_temp">Temporaire</string>
     <string name="temp_guest_tab_volunteer">Bénévole</string>
     <string name="temp_guest_none_volunteers">Aucun bénévole pour ce filtre.</string>
     <string name="temp_guest_subsection_volunteers">Bénévoles</string>
     <string name="temp_guest_none_remaining">Toute la guestlist d’aujourd’hui est entrée.</string>
     <string name="temp_guest_section_remaining">Pas encore entrés</string>
-    <string name="temp_guest_tonight_tracking">Entrés / total de la soirée</string>
-    <string name="temp_guest_tonight_title">Guests temporaires de la soirée</string>
+    <string name="temp_guest_tonight_tracking">Entrés / total d’aujourd’hui</string>
+    <string name="temp_guest_tonight_title">Guests temporaires d’aujourd’hui</string>
     <string name="temp_guest_tab_history">Historique</string>
     <string name="temp_guest_tab_future">Futurs</string>
-    <string name="temp_guest_tab_tonight">Soirée</string>
+    <string name="temp_guest_tab_tonight">Aujourd’hui</string>
     <string name="temp_guest_range_label">Période</string>
     <string name="temp_guest_range_three_days">+/- 3 jours</string>
     <string name="temp_guest_range_three_days_short">±3j</string>
@@ -2172,7 +2172,7 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="temp_guest_entry_validated_at">Entré·e à %1$s</string>
     <string name="temp_guest_entry_not_yet">Pas encore entré·e</string>
     <string name="temp_guest_validate_entry">Valider l’entrée</string>
-    <string name="temp_guest_entry_single_use_hint">Entrée unique : une fois validée, ce guest quitte la liste du soir.</string>
+    <string name="temp_guest_entry_single_use_hint">Entrée unique : une fois validée, ce guest quitte la liste du jour.</string>
     <string name="temp_guest_email_tab">Invités temp</string>
     <string name="temp_guest_send_choice_title">Quels QR codes envoyer ?</string>
     <string name="temp_guest_send_choice_all">Toute la guestlist de %1$s</string>
@@ -2222,7 +2222,7 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="guest_form_prefill_email">E-mail prérempli</string>
     <string name="guest_form_prefill_phone">Téléphone d'urgence prérempli</string>
     <string name="guest_form_offered_access">Accès qu'ils peuvent demander</string>
-    <string name="guest_form_offered_access_hint">Une demande n'est jamais une garantie - vous décidez le soir.</string>
+    <string name="guest_form_offered_access_hint">Une demande n'est jamais une garantie - vous décidez le jour même.</string>
     <string name="guest_form_access_max_requests">Max. demandes</string>
     <string name="guest_form_access_max_requests_hint">Vide = pas de limite (hors nombre max. de personnes).</string>
     <string name="guest_form_create_action">Créer le formulaire</string>
@@ -2269,7 +2269,7 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="guest_form_label_access">Demande d'accès</string>
     <string name="guest_form_label_access_default">Demande d'accès pour cette personne</string>
     <string name="guest_form_label_disclaimer">Mention sur les accès</string>
-    <string name="guest_form_label_disclaimer_default">Les accès cochés sont une demande uniquement. Ils ne sont jamais garantis — une confirmation sera donnée le soir, selon le contexte de la soirée.</string>
+    <string name="guest_form_label_disclaimer_default">Les accès cochés sont une demande uniquement. Ils ne sont jamais garantis — une confirmation sera donnée le jour même, selon le contexte de la soirée.</string>
     <string name="guest_form_label_email">E-mail de contact</string>
     <string name="guest_form_label_email_default">E-mail de contact</string>
     <string name="guest_form_label_phone">Téléphone d'urgence</string>
@@ -4517,7 +4517,7 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="billetterie_fact_same_list">Même liste</string>
     <string name="billetterie_fact_entered_of">%1$d / %2$d entré·e·s</string>
     <string name="billetterie_fact_date">Date</string>
-    <string name="billetterie_evening_view">Vue du soir</string>
+    <string name="billetterie_evening_view">Vue du jour</string>
     <string name="billetterie_camera_ready">Caméra prête</string>
     <string name="billetterie_reader_connected">Lecteur NFC connecté</string>
     <string name="billetterie_synced">Synchronisé</string>
