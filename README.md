@@ -5,7 +5,7 @@
 <h1 align="center">NoctuList</h1>
 
 <p align="center">
-  Guest list, door check-in and bar app for live music venues.<br>
+  Guest lists, door check-in, bar, cloakroom and volunteers for live music venues.<br>
   Android, macOS, Windows and Linux.
 </p>
 
@@ -23,27 +23,59 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/welcome-dark.webp" width="840" alt="NoctuList welcome screen on desktop">
+  <img src="docs/screenshots/welcome-dark.webp" width="840" alt="NoctuList welcome screen on desktop, with the Ticketing, POS, Cloakroom and PhotoBooth spaces">
 </p>
 
 ## Screenshots
 
+All screenshots use a made-up association with invented names. Themes are mixed on purpose: every screen exists in light and dark.
+
+### Admin
+
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/dashboard-light.webp" alt="Admin dashboard"><br><sub>Admin dashboard</sub></td>
-    <td width="50%"><img src="docs/screenshots/guests-dark.webp" alt="Guest list (names blurred)"><br><sub>Guest list, dark theme (names and venues blurred)</sub></td>
+    <td width="50%"><img src="docs/screenshots/dashboard-light.webp" alt="Admin dashboard"><br><sub>Dashboard: tonight's guest list, recent shifts, people counter, credits used</sub></td>
+    <td width="50%"><img src="docs/screenshots/statistics-light.webp" alt="Statistics"><br><sub>Statistics: volunteers, guest list, entries and POS charts</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/ticketing-light.webp" alt="Ticketing"><br><sub>Ticketing</sub></td>
-    <td width="50%"><img src="docs/screenshots/pos-dark.webp" alt="Internal POS"><br><sub>Bar POS</sub></td>
+    <td width="50%"><img src="docs/screenshots/guestlist-dark.webp" alt="Guest-List page"><br><sub>Guest-List: who is expected each night, live counters per venue</sub></td>
+    <td width="50%"><img src="docs/screenshots/guests-dark.webp" alt="Guests page"><br><sub>Guests: permanent guests, temporary lists and requests</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/volunteers-dark.webp" alt="Volunteers page"><br><sub>Volunteers: ranks, last shift, credits, NFC card</sub></td>
+    <td width="50%"><img src="docs/screenshots/shifts-dark.webp" alt="Shifts page"><br><sub>Shifts by day, by volunteer or as a list</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/benefits-dark.webp" alt="Benefits page"><br><sub>Benefits earned by rank and by volunteer</sub></td>
+    <td width="50%"></td>
   </tr>
 </table>
 
+### Door, bar and spaces
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/ticketing-light.webp" alt="Ticketing home"><br><sub>Ticketing: scanner, name search, tonight's entries, people counter</sub></td>
+    <td width="50%"><img src="docs/screenshots/ticketing-entry-dark.webp" alt="Entry validated at the door"><br><sub>Door guest list with the entry verdict</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/pos-light.webp" alt="POS with a cart"><br><sub>POS: bar, entry and merch items paid with internal credits or cash</sub></td>
+    <td width="50%"><img src="docs/screenshots/cloakroom-dark.webp" alt="Cloakroom"><br><sub>Cloakroom: numbered NFC cards per venue, lost cards</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/photobooth-dark.webp" alt="PhotoBooth"><br><sub>PhotoBooth: single, strip, grid and polaroid formats (camera preview off here)</sub></td>
+    <td width="50%"></td>
+  </tr>
+</table>
+
+### Phone
+
 <p align="center">
-  <img src="docs/screenshots/phone-welcome-light.webp" width="180" alt="Welcome on a phone">
-  <img src="docs/screenshots/phone-ticketing-dark.webp" width="180" alt="Ticketing on a phone">
-  <img src="docs/screenshots/phone-entry.webp" width="180" alt="Entry approved after a scan">
-  <img src="docs/screenshots/phone-pos-light.webp" width="180" alt="POS on a phone">
+  <img src="docs/screenshots/phone-welcome-light.webp" width="160" alt="Welcome on a phone">
+  <img src="docs/screenshots/phone-ticketing-dark.webp" width="160" alt="Ticketing on a phone">
+  <img src="docs/screenshots/phone-entry.webp" width="160" alt="Entry allowed for a guest">
+  <img src="docs/screenshots/phone-cloakroom-dark.webp" width="160" alt="Cloakroom on a phone">
+  <img src="docs/screenshots/phone-pos-light.webp" width="160" alt="POS on a phone">
 </p>
 
 Data lives locally in **Room (SQLite)** and syncs across devices through either **Firebase / Firestore** (realtime, recommended for new organizations) or **Google Sheets** (service account). You can migrate between the two.
@@ -52,35 +84,39 @@ Data lives locally in **Room (SQLite)** and syncs across devices through either 
 
 ## Features
 
-- **Guest lists** — permanent guests, one-off event guests, invitations, notes, venue assignment, optional NFC cards
-- **Volunteer roster & shifts** — profiles, job history, configurable job types; Firebase Desktop can import shifts from a Google Doc or Sheet (see [GOOGLE_DRIVE_IMPORT_SETUP.md](GOOGLE_DRIVE_IMPORT_SETUP.md))
-- **Benefit system** — ranks and perks (Nova, Galaxie, Orion, Veteran, manual rewards) driven by job-type configuration
-- **Ticketing (Billetterie)** — door: guest views for the night, QR/barcode and NFC check-in, optional POS
-- **Internal POS** — merch / bar / entry against guest or volunteer account credit, cash remainder, purchase credit buffer, bar discounts by rank
-- **Account ledger** — credit top-ups, POS sales, and transfers synced across devices
-- **POS accounting reports** — evening or date-range PDFs (sales, cash/card, internal credit)
-- **People counter & announcements** — venue-scoped headcount (with device priority) and staff messages
-- **Email & wallet passes** — send QR codes via Gmail API; optional Apple Wallet / Google Pay `.pkpass` attachments
-- **Volunteer space (Firebase, optional)**: each volunteer signs in on the association's form site to see their profile, upcoming shifts with the benefits each one brings, current benefits, wallet and history; registration by link or QR code; optional Cloud Functions handle requests and QR e-mails within seconds, even with no device on (see [FIREBASE_SETUP.md](FIREBASE_SETUP.md))
-- **Firebase setup page**: on the computer app, an Automatic tab runs each setup step with a Run button (tools, sign-in, project, database, rules, site, functions); a Manual tab lists the same steps with every command to copy
-- **Two sync backends** — Firestore realtime (with offline pending writes) or Google Sheets; in-app migration and optional Sheets mirror export
-- **Multi-organization** — several Firebase orgs on one project, switcher in the UI
-- **Appearance** — themes, color profiles, layout scale, desktop admin nav (bottom / left / right), background animations per mode, 7 languages
-- **Hardware** — NFC (built-in or USB/BLE readers), QR scanning, optional biometric admin login
+- **Guest lists**: permanent guests, temporary lists per artist and night, invitations (+n), notes, one or several venues per guest, optional NFC cards, a public form for artists' lists with admin review
+- **Door check-in (Ticketing)**: QR, barcode, NFC and name search, entry verdicts, tonight's entries and the next 7 days, every entry recorded in an entries ledger (Firebase)
+- **Volunteers and shifts**: profiles with balance history, shifts by day or by volunteer, configurable job types; Firebase desktop can import shifts from a Google Doc or Sheet (see [GOOGLE_DRIVE_IMPORT_SETUP.md](GOOGLE_DRIVE_IMPORT_SETUP.md))
+- **Benefits**: ranks and perks (Nova, Galaxie, Orion, Veteran, manual rewards) driven by job types, rank names you can rename
+- **Internal POS**: bar, entry and merch sales against guest or volunteer credit, cash remainder, cup deposits, bar discount ("rabais") by rank
+- **Cloakroom (Firebase)**: numbered NFC cards per venue, lost card reports
+- **PhotoBooth (Firebase)**: souvenir photos with period camera looks, several formats, admin gallery
+- **Onboarding (Firebase)**: a board that follows new people from a form to their account, Google Workspace account creation on desktop
+- **Dashboard and statistics**: tonight at a glance, charts for volunteers, guest list, entries and POS, guest list and POS accounting PDFs
+- **People counter and announcements**: one counter per venue shared by every device, announcements with a bell in every space
+- **NoctuSpace (Firebase, optional)**: each volunteer signs in on the association's site to see their profile, upcoming shifts and the benefits each one brings, wallet, history and the benefits text written in the app; optional Cloud Functions handle requests and QR e-mails (see [FIREBASE_SETUP.md](FIREBASE_SETUP.md))
+- **Email and wallet passes**: QR codes sent through the Gmail API, optional Apple Wallet / Google Pay passes
+- **Firebase setup page**: on the computer app, an Automatic tab runs each setup step (tools, sign-in, project, database, rules, site, functions, backups); a Manual tab lists the same steps with every command to copy
+- **Two sync backends**: Firestore realtime (with offline pending writes) or Google Sheets; in-app migration and optional Sheets mirror export
+- **Multi-organization**: several Firebase orgs on one project, switcher in the UI
+- **Appearance**: themes, light and dark, animated backgrounds per space with blur and card opacity, animations switch, 7 languages
+- **Hardware**: NFC (built-in or USB/BLE readers), QR scanning, optional biometric admin login
 
 ---
 
-## Modes
+## Spaces
 
-Every launch starts on a welcome screen with three entry points:
+Every launch starts on a welcome screen with the spaces the organization switched on (Settings > Spaces):
 
-| Mode | Who it's for | Access |
-|------|----------------|--------|
-| **Admin** | Full back-office (dashboard, guests, volunteers, shifts, benefits, settings) | Auth via NFC, QR, or enrolled biometrics |
-| **Ticketing** | Door tablets and phones | No full admin session — check-in focused; POS available from this mode |
-| **Internal POS** | Bar / merch selling | Opens from welcome; does not require admin |
+| Space | Who it's for | Access |
+|-------|--------------|--------|
+| **Ticketing** | Door tablets and phones | Check-in focused, no admin session; POS reachable from it |
+| **POS** | Bar and merch selling | Opens from the welcome screen, no admin needed |
+| **Cloakroom** | Cloakroom desk | NFC cards per venue (Firebase) |
+| **PhotoBooth** | A tablet or computer with a camera | Photo capture for guests (Firebase) |
+| **Admin** | Back office: dashboard, guest lists, volunteers, shifts, benefits, onboarding, settings | NFC badge, QR code or enrolled biometrics |
 
-Admin sessions end after 10 minutes without input, when the screen turns off, or when the device/OS session is locked, so shared tablets and unattended desktops don't stay logged in. If the institution has no administrator yet, Admin auth can create one (NFC/QR enrollment).
+Admin sessions end after 10 minutes without input, when the screen turns off, or when the device or OS session is locked, so shared tablets and unattended desktops don't stay logged in. If the institution has no administrator yet, Admin auth can create one (NFC/QR enrollment).
 
 ---
 
@@ -102,12 +138,12 @@ In-app updates check `version.json` against the published release manifest.
 ## Quick start
 
 1. Install the app for your platform.
-2. On first launch, complete the **setup wizard**: language, theme, color, layout — then choose how this device connects.
+2. On first launch, complete the **setup wizard**: language, theme, color, layout, then choose how this device connects.
 3. Pick one path:
 
 | Path | When to use |
 |------|-------------|
-| **Join an organization** | Another device is already set up. Scan the admin QR **or** paste the long configuration code (`noctulist-fb:1:…`). A full code includes project config, Google Sign-In credentials, and the invitation code — one scan is enough. Sign in with Google. |
+| **Join an organization** | Another device is already set up. Scan the admin QR **or** paste the long configuration code (`noctulist-fb:1:…`). A full code includes project config, Google Sign-In credentials, and the invitation code, so one scan is enough. Sign in with Google. |
 | **Create with Firebase** | New institution, recommended. Org ID → Firebase/Cloud project (in-app tutorial) → Google Sign-In. First admin can then invite other devices. |
 | **Create with Google Sheets** | Spreadsheet-based sync. Cloud project → service account JSON → spreadsheet ID → share the sheet as **Editor** with the service account. |
 
@@ -135,7 +171,7 @@ See [FIREBASE_SETUP.md](FIREBASE_SETUP.md) for consoles, redirect URIs, GDPR not
 
 ### Google Sheets
 
-Uses a **Google Cloud service account** (JSON key uploaded in the wizard or Settings — not end-user OAuth).
+Uses a **Google Cloud service account** (JSON key uploaded in the wizard or Settings, not end-user OAuth).
 
 1. Enable the **Google Sheets API**.
 2. Create a service account and download a JSON key.
@@ -158,7 +194,7 @@ Uses a **Google Cloud service account** (JSON key uploaded in the wizard or Sett
 | Transfers | Wallet / POS ledger |
 | Settings | Shared institution settings (email texts, currency, date offset, purchase credit buffer) |
 
-The app can repair or normalize many headers on sync. The **`JobTypes`** tab name is fixed in code — that sheet must be named exactly `JobTypes`.
+The app can repair or normalize many headers on sync. The **`JobTypes`** tab name is fixed in code: that sheet must be named exactly `JobTypes`.
 
 > Older notes in `GOOGLE_SHEETS_SETUP.md` may be outdated (credentials are uploaded in-app, not via bundled assets). Prefer the in-app connection test and the table above.
 
@@ -174,7 +210,7 @@ While Firebase is live, an optional **one-way Sheets mirror** can export to a se
 
 | Layer | Choice |
 |-------|--------|
-| Language | Kotlin Multiplatform 2.0 |
+| Language | Kotlin Multiplatform 2.0.21 |
 | UI | Compose Multiplatform + Material 3 |
 | Local data | Room (bundled SQLite) |
 | Sync | Firestore (GitLive Firebase) **or** Google Sheets API v4 |
@@ -260,7 +296,7 @@ Linux `.deb` / AppImage formats are enabled when Gradle runs on Linux. Publishin
 
 ### Release checklist
 
-1. Bump version in `version.json` (and keep `desktopApp` version aligned — it reads from that file).
+1. Bump version in `version.json` (and keep `desktopApp` version aligned, it reads from that file).
 2. Build platform artifacts (APK, DMG, MSI/EXE, DEB/AppImage).
 3. Attach them to the GitHub Release and update download URLs in `version.json`.
 4. Smoke-test in-app update on each platform.
@@ -274,7 +310,7 @@ Linux `.deb` / AppImage formats are enabled when Gradle runs on Linux. Publishin
 | NFC | Built-in + optional USB / BLE ACS reader | USB PC/SC (preferred); BLE on Windows via ACS BT PC/SC + Management Tool |
 | QR scan | Camera | Webcam or file picker |
 | Biometric admin login | Fingerprint / Face unlock | Touch ID, Windows Hello, Linux Polkit |
-| Dynamic launcher icons | Yes | — |
+| Dynamic launcher icons | Yes | No |
 | POS + PDF accounting reports | Yes | Yes |
 | In-app updates | APK | Platform installer |
 | Charts / graph export | Canvas graphs | Summary + XLSX/JPG export |
@@ -291,9 +327,9 @@ Desktop NFC uses **PC/SC only** (no raw USB / GATT stack like Android). Windows 
 Examples: ACR122U, ACR1255U-J1 with the physical switch set to **USB**.
 
 1. Install the **ACS USB PC/SC** driver from the [ACR1255U-J1 driver page](https://www.acs.com.hk/en/driver/340/acr1255u-j1-usb-nfc-reader-with-bluetooth-interface/) (or [ACR122U](https://www.acs.com.hk/en/driver/3/acr122u-usb-nfc-reader/)). Prefer ACS over a bare Microsoft Usbccid binding.
-2. Confirm a **PICC** (contactless) interface in Device Manager / **Settings → NFC reader → List PC/SC** — do not use an ICC-only entry for NFC.
+2. Confirm a **PICC** (contactless) interface in Device Manager / **Settings → NFC reader → List PC/SC**; do not use an ICC-only entry for NFC.
 3. If the reader beeps but **Test USB** shows no UID and Escape is blocked under Microsoft CCID: use **Enable Escape Command (admin)** in Settings (sets `EscapeCommandEnable=1`), then unplug/replug (or reboot).
-4. Hold a card and run **Test USB reader** — expect a real `UID: …` line.
+4. Hold a card and run **Test USB reader** and expect a real `UID: …` line.
 
 On macOS/Linux: ACS USB PC/SC (or `pcscd` + CCID) and the same List / Test flow.
 
@@ -306,7 +342,7 @@ Windows Bluetooth pairing alone is **not** enough (connect/disconnect loops are 
 3. Open **ACS Bluetooth Device Management Tool** and **install** the reader so it is registered with PC/SC.
 4. Confirm a **BLE** entry under **List PC/SC**, then select it in the app.
 
-**Product recommendation:** prefer **USB mode** for door/POS on Windows. macOS/Linux have no ACS BLE PC/SC driver — use USB.
+**Product recommendation:** prefer **USB mode** for door/POS on Windows. macOS/Linux have no ACS BLE PC/SC driver, so use USB.
 
 ---
 
@@ -329,7 +365,7 @@ New user-facing strings must be added to all locale `strings.xml` files. CI runs
 - Prefer layouts that work on **tablet and phone** touch targets.
 - Add strings in **all** locales; run the i18n check locally if you edit copy.
 
-Product wording for perk amounts and benefit copy is owned by **in-app strings** — treat those as the source of truth when docs and UI diverge.
+Product wording for perk amounts and benefit copy is owned by **in-app strings**: treat those as the source of truth when docs and UI diverge.
 
 ---
 
