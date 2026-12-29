@@ -1,5 +1,5 @@
 rules_version = '2';
-// NoctuList Firestore rules — NOCTULIST_RULES_VERSION = 29
+// NoctuList Firestore rules — NOCTULIST_RULES_VERSION = 30
 // Republish this exact file in Firebase Console → Firestore → Rules after every app update,
 // otherwise members that already exist cannot re-join their organization.
 service cloud.firestore {
@@ -317,8 +317,24 @@ service cloud.firestore {
         (value is string && value.matches('^-?[0-9]+([.][0-9]+)?$') ? float(value) : 0.0);
     }
 
-    function isAdminFieldUnchanged() {
-      return !('isAdmin' in request.resource.data.diff(resource.data).affectedKeys());
+    // What the app reads as an admin flag (FirestoreChangeApplier.boolOf): true, "true" in any case,
+    // or a non-zero number. Anything else, a missing field included, is not admin.
+    function truthyFlag(value) {
+      return value == true
+        || (value is string && value.lower() == 'true')
+        || (value is number && value != 0);
+    }
+
+    // A non-admin device may create a profile only without admin rights.
+    function createsNoAdmin() {
+      return !truthyFlag(request.resource.data.get('isAdmin', false));
+    }
+
+    // A non-admin device may save a profile only with the admin rights it already had. Only the value
+    // the app reads counts: an old profile without the flag, or with "false", may be saved with false.
+    function isAdminFlagKept() {
+      return truthyFlag(resource.data.get('isAdmin', false))
+        == truthyFlag(request.resource.data.get('isAdmin', false));
     }
 
     match /orgs/{orgId}/metadata/{docId} {
@@ -405,9 +421,9 @@ service cloud.firestore {
     match /orgs/{orgId}/guests/{docId} {
       allow read: if isMember(orgId);
       allow create: if isMember(orgId)
-        && (isOrgAdmin(orgId) || request.resource.data.isAdmin != true);
+        && (isOrgAdmin(orgId) || createsNoAdmin());
       allow update: if isMember(orgId)
-        && (isOrgAdmin(orgId) || isAdminFieldUnchanged());
+        && (isOrgAdmin(orgId) || isAdminFlagKept());
       allow delete: if isMember(orgId);
     }
 
@@ -424,9 +440,9 @@ service cloud.firestore {
     match /orgs/{orgId}/volunteers/{docId} {
       allow read: if isMember(orgId);
       allow create: if isMember(orgId)
-        && (isOrgAdmin(orgId) || request.resource.data.isAdmin != true);
+        && (isOrgAdmin(orgId) || createsNoAdmin());
       allow update: if isMember(orgId)
-        && (isOrgAdmin(orgId) || isAdminFieldUnchanged());
+        && (isOrgAdmin(orgId) || isAdminFlagKept());
       allow delete: if isMember(orgId);
     }
 
@@ -1103,6 +1119,9 @@ service cloud.firestore {
       allow read: if isMember(orgId)
         && !string(request.path).matches('(?s).*/orgs/[^/]+/(photoBooth(Photos|Links)|mailOutbox|onboarding(People|Config|Private))(/.*)?');
       allow write: if isMember(orgId)
+        // Guests and volunteers have their own rules (admin flag): overlapping matches are OR-ed.
+        && document[0] != 'guests'
+        && document[0] != 'volunteers'
         && document[0] != 'photoBoothPhotos'
         && document[0] != 'photoBoothLinks'
         && document[0] != 'transfers'
