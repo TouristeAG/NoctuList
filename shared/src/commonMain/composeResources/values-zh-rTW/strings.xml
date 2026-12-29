@@ -2758,10 +2758,10 @@
     <string name="sync_team_make_admin_action">設為管理員</string>
     <string name="sync_team_remove">從團隊中移除</string>
     <string name="sync_team_remove_title">將 %1$s 從團隊中移除？</string>
-    <string name="sync_team_remove_body">此人將無法再存取資料。如果不停用舊 QR 碼，其裝置可以用已有的代碼重新加入團隊。</string>
-    <string name="sync_team_remove_also_rotate">同時停用舊 QR 碼</string>
-    <string name="sync_team_remove_rotate_admin">管理員必須停用，因為其裝置會保留邀請碼。</string>
+    <string name="sync_team_remove_body">此人將無法再存取資料。邀請碼也會更換：舊 QR 碼和已傳送的邀請將無法再使用。</string>
     <string name="sync_team_remove_rotate_failed">已移除此人，但舊 QR 碼未能停用。請在「新增人員」中操作。錯誤：%1$s</string>
+    <string name="sync_team_code_changed">邀請碼已更換：舊 QR 碼和已傳送的邀請已無法使用。</string>
+    <string name="sync_team_code_changed_at">邀請碼更換於 %1$s</string>
     <string name="sync_team_domains_publish_failed">無法為團隊儲存這些網域。錯誤：%1$s</string>
     <string name="sync_team_error_not_found">此人已不在團隊中。請重新整理清單。</string>
     <string name="sync_team_error_ambiguous">團隊中有多個帳號使用此地址。請在 Firebase 主控台中修改。</string>

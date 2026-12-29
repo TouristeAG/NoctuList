@@ -2763,10 +2763,10 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="sync_team_make_admin_action">Administratorem fac</string>
     <string name="sync_team_remove">E turma remove</string>
     <string name="sync_team_remove_title">%1$s e turma removere?</string>
-    <string name="sync_team_remove_body">Haec persona aditum ad data amittet. Nisi veteres QR exstinguis, eius instrumentum cum codice quem iam habet turmae iterum se adiungere potest.</string>
-    <string name="sync_team_remove_also_rotate">Veteres QR quoque exstingue</string>
-    <string name="sync_team_remove_rotate_admin">Administratori necessarium, nam eius instrumentum codicem invitationis servat.</string>
+    <string name="sync_team_remove_body">Haec persona aditum ad data amittet. Codex invitationis quoque mutatur: veteres QR et invitationes iam missae non iam valebunt.</string>
     <string name="sync_team_remove_rotate_failed">Persona remota est, sed veteres QR non exstincti sunt. Fac hoc ex Personam adde. Error: %1$s</string>
+    <string name="sync_team_code_changed">Codex invitationis mutatus est: veteres QR et invitationes iam missae non iam valent.</string>
+    <string name="sync_team_code_changed_at">Codex invitationis mutatus die %1$s</string>
     <string name="sync_team_domains_publish_failed">Dominia pro turma servari non potuerunt. Error: %1$s</string>
     <string name="sync_team_error_not_found">Haec persona iam in turma non est. Indicem renova.</string>
     <string name="sync_team_error_ambiguous">Plures rationes turmae hac inscriptione utuntur. Eas in console Firebase muta.</string>

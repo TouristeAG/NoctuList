@@ -8,7 +8,7 @@ import org.bouncycastle.crypto.params.KeyParameter
 import org.bouncycastle.crypto.digests.SHA256Digest
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
-import kotlin.random.Random
+import java.security.SecureRandom
 
 interface OrgCryptoService {
     fun isConfigured(orgId: String): Boolean
@@ -22,6 +22,8 @@ interface OrgCryptoService {
 class DefaultOrgCryptoService(
     private val passphraseProvider: (orgId: String) -> String?,
 ) : OrgCryptoService {
+
+    private val nonceRandom = SecureRandom()
 
     @Volatile
     private var keyCache: Map<String, ByteArray> = emptyMap()
@@ -42,7 +44,8 @@ class DefaultOrgCryptoService(
         if (plainText.isEmpty()) return ""
         if (plainText.startsWith("v1:")) return plainText
         val key = deriveKey(orgId) ?: return plainText
-        val nonce = ByteArray(12) { Random.nextInt(0, 256).toByte() }
+        // A repeated nonce under one key breaks AES-GCM: always from the secure source.
+        val nonce = ByteArray(12).also { nonceRandom.nextBytes(it) }
         val plain = plainText.encodeToByteArray()
         val cipher = GCMBlockCipher(AESFastEngine())
         cipher.init(true, AEADParameters(KeyParameter(key), 128, nonce))

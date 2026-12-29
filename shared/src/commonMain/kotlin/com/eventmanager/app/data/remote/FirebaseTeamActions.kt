@@ -114,21 +114,61 @@ suspend fun FirebaseTeamActions.setRoleByEmail(
     )
 }
 
+/**
+ * What happened to the invitation code after a member was removed. [codeRotated] false: the member
+ * is removed but the old code still works ([rotationError] says why); the admin changes it by hand.
+ */
+data class MemberRemoval(
+    val codeRotated: Boolean,
+    val newCode: String?,
+    val rotationError: Exception? = null,
+)
+
+/**
+ * Removes the member, then changes the invitation code: the removed device still holds the old one
+ * and could join again with it. Old QR codes and invitations already sent stop working too.
+ */
 suspend fun FirebaseTeamActions.removeMemberByEmail(
     platformContext: PlatformContext?,
     settings: SettingsManager,
     email: String,
-): Result<Unit> = runCatchingExceptCancellation {
+): Result<MemberRemoval> = runCatchingExceptCancellation {
     val (org, gateway) = gatewayForMutation(platformContext, settings)
     val selfUid = createFirebaseAuthService(platformContext).currentUserId()
     val member = resolveServerMember(gateway, org, email, selfUid)
+    removeMemberAndRotateCode(gateway, org, member.uid, settings.getAllowedEmailDomains()) {
+        settings.setFirebaseBootstrapCode(it)
+    }
+}
+
+/**
+ * Deletes `members/{uid}` (failures thrown, PERMISSION when refused), then publishes a new code and
+ * hands it to [storeCode]. A failed code change never undoes the removal: it is reported instead.
+ */
+internal suspend fun removeMemberAndRotateCode(
+    gateway: FirestoreGateway,
+    org: String,
+    uid: String,
+    allowedEmailDomains: List<String>,
+    storeCode: (String) -> Unit,
+): MemberRemoval {
     try {
-        gateway.deleteDocument(org, "members", member.uid)
+        gateway.deleteDocument(org, "members", uid)
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
         if (isFirestorePermissionDenied(e)) error("PERMISSION")
         throw e
+    }
+    return try {
+        val code = MemberRoleAdmin.rotateBootstrapCode(gateway, org, allowedEmailDomains)
+        storeCode(code)
+        MemberRemoval(codeRotated = true, newCode = code)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        println("Team: member removed, invitation code not changed: ${e.message}")
+        MemberRemoval(codeRotated = false, newCode = null, rotationError = e)
     }
 }
 

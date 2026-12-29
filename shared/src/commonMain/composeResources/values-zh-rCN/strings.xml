@@ -2758,10 +2758,10 @@
     <string name="sync_team_make_admin_action">设为管理员</string>
     <string name="sync_team_remove">从团队中移除</string>
     <string name="sync_team_remove_title">将 %1$s 从团队中移除？</string>
-    <string name="sync_team_remove_body">此人将无法再访问数据。如果不停用旧二维码，其设备可以用已有的代码重新加入团队。</string>
-    <string name="sync_team_remove_also_rotate">同时停用旧二维码</string>
-    <string name="sync_team_remove_rotate_admin">管理员必须停用，因为其设备会保留邀请码。</string>
+    <string name="sync_team_remove_body">此人将无法再访问数据。邀请码也会更换：旧二维码和已发送的邀请将无法再使用。</string>
     <string name="sync_team_remove_rotate_failed">已移除此人，但旧二维码未能停用。请在“添加人员”中操作。错误：%1$s</string>
+    <string name="sync_team_code_changed">邀请码已更换：旧二维码和已发送的邀请已无法使用。</string>
+    <string name="sync_team_code_changed_at">邀请码更换于 %1$s</string>
     <string name="sync_team_domains_publish_failed">无法为团队保存这些域名。错误：%1$s</string>
     <string name="sync_team_error_not_found">此人已不在团队中。请刷新列表。</string>
     <string name="sync_team_error_ambiguous">团队中有多个账号使用此地址。请在 Firebase 控制台中修改。</string>

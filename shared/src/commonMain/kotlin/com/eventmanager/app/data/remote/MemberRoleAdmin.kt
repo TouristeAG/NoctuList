@@ -2,7 +2,7 @@ package com.eventmanager.app.data.remote
 
 import com.eventmanager.app.data.security.crypto.BootstrapCodeHash
 import kotlin.coroutines.cancellation.CancellationException
-import kotlin.random.Random
+import java.security.SecureRandom
 
 /**
  * Admin-only helper to invite / assign org member roles in Firestore.
@@ -207,9 +207,12 @@ object MemberRoleAdmin {
         return code
     }
 
+    private val codeRandom = SecureRandom()
+
+    /** 8 characters without 0/O/1/I, from the system's secure random source. */
     fun generateBootstrapCode(): String {
         val alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-        return (1..8).map { alphabet[Random.nextInt(alphabet.length)] }.joinToString("")
+        return (1..8).map { alphabet[codeRandom.nextInt(alphabet.length)] }.joinToString("")
     }
 
     /**

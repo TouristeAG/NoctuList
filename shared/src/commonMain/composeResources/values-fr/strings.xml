@@ -2775,10 +2775,10 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="sync_team_make_admin_action">Rendre admin</string>
     <string name="sync_team_remove">Retirer de l'équipe</string>
     <string name="sync_team_remove_title">Retirer %1$s de l'équipe ?</string>
-    <string name="sync_team_remove_body">Cette personne n'aura plus accès aux données. Sans désactiver les anciens QR, son appareil peut rejoindre l'équipe à nouveau avec le code qu'il a déjà.</string>
-    <string name="sync_team_remove_also_rotate">Désactiver aussi les anciens QR</string>
-    <string name="sync_team_remove_rotate_admin">Obligatoire pour un admin, car son appareil garde le code d'invitation.</string>
+    <string name="sync_team_remove_body">Cette personne n’aura plus accès aux données. Le code d’invitation change aussi : les anciens QR et les invitations déjà envoyées ne marcheront plus.</string>
     <string name="sync_team_remove_rotate_failed">La personne a été retirée, mais les anciens QR n'ont pas été désactivés. Faites-le depuis Ajouter une personne. Erreur : %1$s</string>
+    <string name="sync_team_code_changed">Le code d’invitation a changé : les anciens QR et les invitations déjà envoyées ne marchent plus.</string>
+    <string name="sync_team_code_changed_at">Code d’invitation changé le %1$s</string>
     <string name="sync_team_domains_publish_failed">Les domaines n'ont pas pu être enregistrés pour l'équipe. Erreur : %1$s</string>
     <string name="sync_team_error_not_found">Cette personne n'est plus dans l'équipe. Actualisez la liste.</string>
     <string name="sync_team_error_ambiguous">Plusieurs comptes de l'équipe utilisent cette adresse. Modifiez-les dans la console Firebase.</string>

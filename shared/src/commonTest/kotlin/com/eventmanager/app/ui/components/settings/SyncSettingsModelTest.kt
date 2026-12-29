@@ -163,18 +163,14 @@ class SyncSettingsModelTest {
     }
 
     @Test
-    fun removalRotationIsForcedOnlyForAdmins() {
-        assertTrue(removalRotationForced(memberIsAdmin = true))
-        assertFalse(removalRotationForced(memberIsAdmin = false))
-    }
-
-    @Test
-    fun rotationAfterRemovalFollowsTheBoxExceptForAdmins() {
-        assertTrue(rotateAfterRemoval(boxChecked = true, memberIsAdmin = false))
-        assertFalse(rotateAfterRemoval(boxChecked = false, memberIsAdmin = false))
-        assertTrue(rotateAfterRemoval(boxChecked = true, memberIsAdmin = true))
-        // An admin's device always keeps the code: the rotation happens even if the box were off.
-        assertTrue(rotateAfterRemoval(boxChecked = false, memberIsAdmin = true))
+    fun invitationCodeDateComesFromTheOrgConfig() {
+        assertEquals(1_767_000_000_000L, invitationCodeChangedAt(mapOf("createdAt" to 1_767_000_000_000L)))
+        // Firestore can hand back a double for a number written by another client.
+        assertEquals(1_767_000_000_000L, invitationCodeChangedAt(mapOf("createdAt" to 1.767e12)))
+        assertNull(invitationCodeChangedAt(mapOf("createdAt" to "yesterday")))
+        assertNull(invitationCodeChangedAt(mapOf("createdAt" to 0L)))
+        assertNull(invitationCodeChangedAt(emptyMap()))
+        assertNull(invitationCodeChangedAt(null))
     }
 
     @Test
