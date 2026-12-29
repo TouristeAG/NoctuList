@@ -201,7 +201,24 @@ internal fun AdminDashboardScreen(
             )
         }
         if (reviewingAccounts) SignupReviewListDialog(viewModel, compact = phone) { reviewingAccounts = false }
-        if (addingShift) {
+        if (addingShift && phone) {
+            // On a phone, the same add window as the Shifts page there.
+            val shiftsData = remember(jobs, volunteers, jobTypeConfigs, venues, offsetHours) { ShiftsData(jobs, volunteers, jobTypeConfigs, venues, offsetHours) }
+            com.eventmanager.app.ui.screens.AddJobDialog(
+                volunteers = volunteers,
+                jobTypeConfigs = jobTypeConfigs,
+                venues = venues,
+                onDismiss = { addingShift = false },
+                onConfirm = { job ->
+                    viewModel.addJob(job)
+                    addingShift = false
+                },
+                driveImportAvailable = viewModel.isDriveShiftImportAvailable(),
+                onImportJobs = { list, onComplete -> viewModel.importJobs(list, onComplete) },
+                jobs = jobs,
+                initialDateTime = shiftsData.dateForNight(today),
+            )
+        } else if (addingShift) {
             ShiftsAddDialog(
                 data = remember(jobs, volunteers, jobTypeConfigs, venues, offsetHours) { ShiftsData(jobs, volunteers, jobTypeConfigs, venues, offsetHours) },
                 initialDay = today,
