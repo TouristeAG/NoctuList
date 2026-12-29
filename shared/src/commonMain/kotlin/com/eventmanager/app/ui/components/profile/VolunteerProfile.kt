@@ -206,6 +206,7 @@ fun VolunteerProfile(
 
     var tab by rememberSaveable(volunteer.id) { mutableStateOf(initialTab) }
     var addShift by remember { mutableStateOf(false) }
+    var addShiftCompact by remember { mutableStateOf(false) }
     var nfcDialog by remember { mutableStateOf(false) }
     var removeCard by remember { mutableStateOf(false) }
     var certificate by remember { mutableStateOf(false) }
@@ -293,7 +294,7 @@ fun VolunteerProfile(
         onSendQr = onSendQr,
         actions = { compact ->
             if (compact) {
-                if (viewModel != null) ProfileQuickAction(Icons.Default.Add, stringResource(Res.string.profile_quick_shift), { addShift = true }, Modifier.weight(1f))
+                if (viewModel != null) ProfileQuickAction(Icons.Default.Add, stringResource(Res.string.profile_quick_shift), { addShiftCompact = true; addShift = true }, Modifier.weight(1f))
                 ProfileQuickAction(Icons.Default.Edit, stringResource(Res.string.edit), { onEdit(volunteer) }, Modifier.weight(1f))
             } else {
                 OutlinedButton(onClick = { onEdit(volunteer) }, colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(containerColor = adminFieldColor())) {
@@ -302,7 +303,7 @@ fun VolunteerProfile(
                     Text(stringResource(Res.string.edit))
                 }
                 if (viewModel != null) {
-                    Button(onClick = { addShift = true }) {
+                    Button(onClick = { addShiftCompact = false; addShift = true }) {
                         Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(stringResource(Res.string.profile_add_shift))
@@ -313,7 +314,21 @@ fun VolunteerProfile(
         menu = menu,
     )
 
-    if (addShift && viewModel != null) {
+    if (addShift && viewModel != null && addShiftCompact) {
+        // The phone profile opens the same add window as the Shifts page on a phone.
+        com.eventmanager.app.ui.screens.AddJobDialog(
+            volunteers = data.volunteers,
+            jobTypeConfigs = data.configs,
+            venues = data.venues,
+            onDismiss = { addShift = false },
+            onConfirm = { job ->
+                viewModel.addJob(job)
+                addShift = false
+            },
+            jobs = data.jobs,
+            initialVolunteer = volunteer,
+        )
+    } else if (addShift && viewModel != null) {
         ShiftsAddDialog(
             data = data,
             initialDay = null,
