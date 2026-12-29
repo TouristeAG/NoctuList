@@ -684,7 +684,7 @@
     <string name="temp_guest_tab_volunteer">Bénévole</string>
     <string name="temp_guest_none_volunteers">Aucun bénévole pour ce filtre.</string>
     <string name="temp_guest_subsection_volunteers">Bénévoles</string>
-    <string name="temp_guest_none_remaining">Toute la guestlist de ce soir est entrée.</string>
+    <string name="temp_guest_none_remaining">Toute la guestlist d’aujourd’hui est entrée.</string>
     <string name="temp_guest_section_remaining">Pas encore entrés</string>
     <string name="temp_guest_tonight_tracking">Entrés / total de la soirée</string>
     <string name="temp_guest_tonight_title">Guests temporaires de la soirée</string>
@@ -1369,14 +1369,14 @@
     <string name="temp_guest_send_choice_single_description">Un seul QR code, à une adresse que vous saisissez maintenant.</string>
     <string name="temp_guest_scan_title">Guest temporaire</string>
     <string name="temp_guest_scan_already_used">Entrée déjà utilisée à %1$s</string>
-    <string name="temp_guest_scan_wrong_day">Cette guest list n\'est pas pour ce soir.</string>
+    <string name="temp_guest_scan_wrong_day">Cette guest list n\'est pas pour aujourd\'hui.</string>
     <string name="temp_guest_section_validated">Déjà entrés</string>
     <string name="temp_guest_validated_count">%1$d / %2$d validés</string>
-    <string name="temp_guest_none_validated">Personne n\'est encore entré ce soir.</string>
+    <string name="temp_guest_none_validated">Personne n\'est encore entré aujourd\'hui.</string>
     <string name="temp_guest_email_html_header">Guestlist artiste</string>
     <string name="temp_guest_email_subject_default">Les QR codes de votre guestlist</string>
     <string name="temp_guest_email_content_before_default">Bonjour !\n\nVoici les QR codes de votre guestlist. Transmettez chacun à la personne concernée, ou présentez-les à l\'entrée.</string>
-    <string name="temp_guest_email_content_after_default">Chaque code est valable pour une seule entrée. À ce soir !</string>
+    <string name="temp_guest_email_content_after_default">Chaque code est valable pour une seule entrée. À bientôt !</string>
     <string name="temp_guest_send_choice_message">Cette guestlist compte plusieurs personnes.</string>
     <string name="temp_guest_scan_venue">Lieu</string>
     <string name="temp_guest_scan_no_access">Aucun accès spécial sur ce lieu.</string>
