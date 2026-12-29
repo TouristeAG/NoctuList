@@ -2,7 +2,7 @@
   "latestVersionCode": 60,
   "latestVersionName": "4.0.1",
   "minSupportedVersionCode": "56",
-  "changelogShort": "Mise à jour de sécurité et petites corrections.",
+  "changelogShort": "Corrections de bugs et correctifs de sécurité.",
   "downloadUrl": "https://github.com/TouristeAG/NoctuList/releases/download/4.0.1/app-release-4.0.1.apk",
   "desktopDownloadUrlDmgArm64": "https://github.com/TouristeAG/NoctuList/releases/download/4.0.1/NoctuList-4.0.1-arm64.dmg",
   "desktopDownloadUrlDmgX86": "https://github.com/TouristeAG/NoctuList/releases/download/4.0.1/NoctuList-4.0.1-x86_64.dmg",
@@ -18,12 +18,8 @@
       "mandatory": false,
       "items": [
         {
-          "title": "Sécurité",
-          "text": "Les profils admin et la création d'organisations sont mieux protégés. Sur ordinateur, les mises à jour sont vérifiées avant d'être installées."
-        },
-        {
-          "title": "Corrections",
-          "text": "Textes plus lisibles sur Android, le POS s'appelle Caisse en français."
+          "title": "Correctifs",
+          "text": "Corrections de bugs et correctifs de sécurité."
         }
       ]
     },
