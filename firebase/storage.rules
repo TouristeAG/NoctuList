@@ -1,10 +1,11 @@
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
-    // Volunteer-portal accounts (e-mail + password) never count as team members.
+    // Only a Google session counts as a team member: volunteer-portal accounts (e-mail + password),
+    // anonymous, phone or custom-token sessions never do.
     function isSignedIn() {
       return request.auth != null
-        && request.auth.token.get('firebase', {}).get('sign_in_provider', '') != 'password';
+        && request.auth.token.get('firebase', {}).get('sign_in_provider', '') == 'google.com';
     }
 
     function isPasswordAccount() {

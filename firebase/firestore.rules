@@ -5,11 +5,12 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Team devices sign in with Google. Volunteer-portal accounts (e-mail + password) must never
-    // count as signed-in staff: they cannot join, bootstrap or read an organization.
+    // Team devices sign in with Google, and only a Google session counts as signed-in staff.
+    // Volunteer-portal accounts (e-mail + password), anonymous, phone or custom-token sessions cannot
+    // join, bootstrap or read an organization.
     function isSignedIn() {
       return request.auth != null
-        && request.auth.token.get('firebase', {}).get('sign_in_provider', '') != 'password';
+        && request.auth.token.get('firebase', {}).get('sign_in_provider', '') == 'google.com';
     }
 
     function isPasswordAccount() {
