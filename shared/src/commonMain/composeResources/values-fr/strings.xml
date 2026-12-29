@@ -944,7 +944,7 @@
     <string name="temp_guest_tab_volunteer">Bénévole</string>
     <string name="temp_guest_none_volunteers">Aucun bénévole pour ce filtre.</string>
     <string name="temp_guest_subsection_volunteers">Bénévoles</string>
-    <string name="temp_guest_none_remaining">Toute la guestlist de ce soir est entrée.</string>
+    <string name="temp_guest_none_remaining">Toute la guestlist d’aujourd’hui est entrée.</string>
     <string name="temp_guest_section_remaining">Pas encore entrés</string>
     <string name="temp_guest_tonight_tracking">Entrés / total de la soirée</string>
     <string name="temp_guest_tonight_title">Guests temporaires de la soirée</string>
@@ -2181,14 +2181,14 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="temp_guest_send_choice_single_description">Un seul QR code, à une adresse que vous saisissez maintenant.</string>
     <string name="temp_guest_scan_title">Guest temporaire</string>
     <string name="temp_guest_scan_already_used">Entrée déjà utilisée à %1$s</string>
-    <string name="temp_guest_scan_wrong_day">Cette guest list n’est pas pour ce soir.</string>
+    <string name="temp_guest_scan_wrong_day">Cette guest list n’est pas pour aujourd’hui.</string>
     <string name="temp_guest_section_validated">Déjà entrés</string>
     <string name="temp_guest_validated_count">%1$d / %2$d validés</string>
-    <string name="temp_guest_none_validated">Personne n’est encore entré ce soir.</string>
+    <string name="temp_guest_none_validated">Personne n’est encore entré aujourd’hui.</string>
     <string name="temp_guest_email_html_header">Guestlist artiste</string>
     <string name="temp_guest_email_subject_default">Les QR codes de votre guestlist</string>
     <string name="temp_guest_email_content_before_default">Bonjour !\n\nVoici les QR codes de votre guestlist. Transmettez chacun à la personne concernée, ou présentez-les à l'entrée.</string>
-    <string name="temp_guest_email_content_after_default">Chaque code est valable pour une seule entrée. À ce soir !</string>
+    <string name="temp_guest_email_content_after_default">Chaque code est valable pour une seule entrée. À bientôt !</string>
     <string name="temp_guest_send_choice_message">Cette guestlist compte plusieurs personnes.</string>
     <string name="temp_guest_scan_venue">Lieu</string>
     <string name="temp_guest_scan_no_access">Aucun accès spécial sur ce lieu.</string>
@@ -4479,7 +4479,7 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="billetterie_filter_to_validate">À valider</string>
     <string name="billetterie_col_name">Nom</string>
     <string name="billetterie_col_venue">Lieu</string>
-    <string name="billetterie_tonight">Ce soir</string>
+    <string name="billetterie_tonight">Aujourd’hui</string>
     <string name="billetterie_pick_person">Choisis une personne pour voir quoi faire.</string>
     <string name="billetterie_all_venues">Tous les lieux</string>
     <string name="billetterie_all_rooms">Toutes les salles</string>
@@ -4522,7 +4522,7 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="billetterie_reader_connected">Lecteur NFC connecté</string>
     <string name="billetterie_synced">Synchronisé</string>
     <string name="billetterie_scanner_subtitle">QR code, carte ou nom</string>
-    <string name="billetterie_guestlist_subtitle">Tout le monde attendu ce soir</string>
+    <string name="billetterie_guestlist_subtitle">Tout le monde attendu aujourd’hui</string>
     <string name="billetterie_tonight_count">%1$d sur la liste</string>
     <string name="billetterie_temp_entered_lower">temp. entré·e·s</string>
     <string name="billetterie_on_list_lower">sur la liste</string>
@@ -4733,8 +4733,8 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="billetterie_friend_of">Ami·e de %1$s · %2$s</string>
     <string name="billetterie_swipe_enter_n">Glisser pour faire entrer %1$d</string>
     <string name="billetterie_last_entries">Dernières entrées</string>
-    <string name="billetterie_no_entries_tonight">Personne n'est encore entré·e ce soir</string>
-    <string name="billetterie_entries_tonight_title">Entrées de ce soir</string>
+    <string name="billetterie_no_entries_tonight">Personne n'est encore entré·e aujourd’hui</string>
+    <string name="billetterie_entries_tonight_title">Entrées d’aujourd’hui</string>
     <string name="billetterie_entry_friend_of">Ami·e de %1$s</string>
     <string name="billetterie_of_list_entered">/ %1$d entré·e·s</string>
     <string name="stats_section_entries">Entrées</string>
@@ -4749,7 +4749,7 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="stats_entries_via_info">Comment chaque personne a été trouvée à l'entrée (QR code, NFC, recherche, liste), en nombre de passages, deuxièmes passages compris.</string>
     <string name="stats_entries_regulars_info">Les 10 personnes venues le plus de soirées sur la période, avec leur nombre de soirées. Leurs +1 ne comptent pas.</string>
     <string name="stats_entries_temporary_presence">Présence des listes temporaires</string>
-    <string name="stats_entries_temporary_presence_info">Pour chaque soirée avec une liste temporaire : la part des invité·e·s temporaires de ce soir-là qui sont vraiment entré·e·s, en %. 100 % veut dire que tout le monde est venu. Les soirées sans liste temporaire ne sont pas affichées.</string>
+    <string name="stats_entries_temporary_presence_info">Pour chaque soirée avec une liste temporaire : la part des invité·e·s temporaires de ce jour-là qui sont vraiment entré·e·s, en %. 100 % veut dire que tout le monde est venu. Les soirées sans liste temporaire ne sont pas affichées.</string>
     <string name="stats_entries_empty">Aucune entrée sur cette période.</string>
     <string name="stats_entries_failed">Les entrées n'ont pas pu être chargées.</string>
     <string name="stats_entries_people">%1$d personnes</string>
@@ -4812,7 +4812,7 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="entries_refresh">Actualiser</string>
     <string name="entries_filter_from">Du</string>
     <string name="entries_filter_to">Au</string>
-    <string name="entries_range_tonight">Ce soir</string>
+    <string name="entries_range_tonight">Aujourd’hui</string>
     <string name="entries_range_7">7 jours</string>
     <string name="entries_range_30">30 jours</string>
     <string name="entries_range_year">1 an</string>
