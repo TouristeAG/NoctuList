@@ -512,8 +512,8 @@ private fun SalesSheetItemRow(
         onClick = onClick,
         leading = {
             if (item.emoji.isBlank()) CatalogLeadingTile(item.name.trim().take(1).uppercase())
-            else Box(Modifier.size(40.dp).background(catalogTint(), AdminShapes.tile), contentAlignment = Alignment.Center) {
-                ItemEmoji(item.emoji, 26.dp, MaterialTheme.typography.titleMedium)
+            else Box(Modifier.size(44.dp).background(catalogTint(), AdminShapes.tile), contentAlignment = Alignment.Center) {
+                ItemEmoji(item.emoji, 38.dp, MaterialTheme.typography.titleMedium)
             }
         },
         tags = if (!item.isDeposit && !item.hasDiscount && item.requiredRank == null) null else {
@@ -718,7 +718,7 @@ private fun SalesPosTilePreview(draft: SalesItemDraft, currency: String) {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                ItemEmoji(draft.emoji.ifBlank { "🏷️" }, 36.dp, MaterialTheme.typography.headlineMedium)
+                ItemEmoji(draft.emoji.ifBlank { "🏷️" }, 64.dp, MaterialTheme.typography.headlineMedium)
                 Text(
                     draft.name.ifBlank { "…" },
                     style = MaterialTheme.typography.titleSmall,

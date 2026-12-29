@@ -2665,17 +2665,20 @@ private fun PosItemTile(
         Box(Modifier.fillMaxSize()) {
             if (large) {
                 Column(
-                    Modifier.fillMaxSize().padding(16.dp),
+                    Modifier.fillMaxSize().padding(start = 10.dp, end = 10.dp, top = 30.dp, bottom = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
                 ) {
-                    PosEmojiCircle(item.emoji, 64.dp, MaterialTheme.typography.headlineLarge)
-                    Spacer(Modifier.height(10.dp))
+                    // The emoji takes what is left once two lines of name are kept: the name stays first to read.
+                    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        PosEmojiCircle(item.emoji, minOf(maxHeight, maxWidth * 0.7f, PosEmojiMax))
+                    }
+                    Spacer(Modifier.height(4.dp))
                     Text(
                         item.name,
                         fontWeight = FontWeight.SemiBold,
                         textAlign = TextAlign.Center,
                         maxLines = 2,
+                        minLines = 2,
                         style = MaterialTheme.typography.titleMedium,
                     )
                 }
@@ -2684,8 +2687,8 @@ private fun PosItemTile(
                     Modifier.fillMaxSize().padding(start = 8.dp, end = 8.dp, top = 30.dp, bottom = 6.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        PosEmojiCircle(item.emoji, 40.dp, MaterialTheme.typography.titleMedium)
+                    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        PosEmojiCircle(item.emoji, minOf(maxHeight, maxWidth * 0.6f, PosEmojiMax).coerceAtLeast(28.dp))
                     }
                     Text(
                         item.name,
@@ -2710,16 +2713,22 @@ private fun PosItemTile(
     }
 }
 
+/** Largest emoji on a product tile. */
+private val PosEmojiMax = 120.dp
+
 @Composable
-private fun PosEmojiCircle(emoji: String, size: Dp, style: androidx.compose.ui.text.TextStyle) {
-    // NoctuList pack drawings carry their own shape and shadow: shown larger, without the circle.
+private fun PosEmojiCircle(emoji: String, size: Dp) {
+    // NoctuList pack drawings carry their own shape and shadow: no circle. Their picture has a clear
+    // band at the top and bottom, so it is drawn a little larger than its square and overlaps nothing.
     if (noctuDrinkOf(emoji) != null) {
-        ItemEmoji(emoji, size * 1.3f, style)
+        Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+            ItemEmoji(emoji, size * 1.06f, MaterialTheme.typography.headlineLarge, Modifier.requiredSize(size * 1.06f))
+        }
         return
     }
     Surface(shape = CircleShape, color = adminFieldColor(), modifier = Modifier.size(size)) {
         Box(contentAlignment = Alignment.Center) {
-            ItemEmoji(emoji, size, style)
+            ItemEmoji(emoji, size * 0.68f, MaterialTheme.typography.headlineLarge)
         }
     }
 }
@@ -2940,8 +2949,8 @@ private fun PosCartLineRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Box(Modifier.width(32.dp), contentAlignment = Alignment.Center) {
-                ItemEmoji(line.emoji, 34.dp, MaterialTheme.typography.titleMedium)
+            Box(Modifier.width(40.dp), contentAlignment = Alignment.Center) {
+                ItemEmoji(line.emoji, 40.dp, MaterialTheme.typography.titleMedium)
             }
             Column(Modifier.weight(1f)) {
                 Text(

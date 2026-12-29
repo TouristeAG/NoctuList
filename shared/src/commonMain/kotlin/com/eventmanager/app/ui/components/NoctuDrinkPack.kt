@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -86,8 +87,9 @@ internal fun noctuDrinkOf(emoji: String): NoctuDrink? =
     if (emoji.startsWith(NOCTU_PACK_PREFIX)) noctuDrinkByToken[emoji.trim()] else null
 
 /**
- * Shows an item's emoji: a NoctuList pack drawing at [size], or the emoji as text in [style].
- * An unknown pack key (from a newer app) falls back to [fallback].
+ * Shows an item's emoji in a square of [size]: a NoctuList pack drawing, or the emoji as text
+ * drawn to fill the same square ([style] gives everything but the size). An unknown pack key
+ * (from a newer app) falls back to [fallback].
  */
 @Composable
 fun ItemEmoji(
@@ -98,9 +100,13 @@ fun ItemEmoji(
     fallback: String = "🛒",
 ) {
     val drink = noctuDrinkOf(emoji)
-    when {
-        drink != null -> Image(painterResource(drink.image), contentDescription = null, modifier = modifier.size(size))
-        emoji.startsWith(NOCTU_PACK_PREFIX) -> Text(fallback, style = style, textAlign = TextAlign.Center, modifier = modifier)
-        else -> Text(emoji.ifBlank { fallback }, style = style, textAlign = TextAlign.Center, modifier = modifier)
+    if (drink != null) {
+        Image(painterResource(drink.image), contentDescription = null, modifier = modifier.size(size))
+        return
     }
+    // A colour emoji glyph is a little wider than its font size: 0.8 makes it fill the square.
+    val fontSize = with(LocalDensity.current) { (size * 0.8f).toSp() }
+    val glyph = style.merge(TextStyle(fontSize = fontSize, lineHeight = fontSize * 1.15f))
+    val text = if (emoji.startsWith(NOCTU_PACK_PREFIX)) fallback else emoji.ifBlank { fallback }
+    Text(text, style = glyph, textAlign = TextAlign.Center, maxLines = 1, modifier = modifier)
 }

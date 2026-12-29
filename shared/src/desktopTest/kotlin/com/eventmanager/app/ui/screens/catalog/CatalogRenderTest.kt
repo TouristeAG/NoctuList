@@ -122,6 +122,8 @@ class CatalogRenderTest {
     private val salesItems = listOf(
         SalesSheetItem(id = 1, name = "Bière pression", price = 5.0, categories = "BAR", subcategory = "Alcool", emoji = "🍺", availableVenues = "Salle principale,Club"),
         SalesSheetItem(id = 2, name = "Gobelet", price = 2.0, categories = "BAR", isDeposit = true, emoji = "🥤", availableVenues = "Global"),
+        SalesSheetItem(id = 6, name = "Maté", price = 5.0, categories = "BAR", emoji = "nl:mate", availableVenues = "Global"),
+        SalesSheetItem(id = 7, name = "Maté gourde", price = 5.0, categories = "BAR", emoji = "🧉", availableVenues = "Global"),
         SalesSheetItem(id = 3, name = "T-shirt", price = 25.0, categories = "MERCH", hasDiscount = true, emoji = "👕", availableVenues = "Global"),
         SalesSheetItem(id = 4, name = "Entrée soirée", price = 15.0, categories = "ENTRY", requiredRank = VolunteerRank.ORION, emoji = "🎟️", availableVenues = "Club"),
         SalesSheetItem(id = 5, name = "Vestiaire", price = 2.0, categories = "VESTIAIRE", emoji = "🧥", availableVenues = "Salle principale", isActive = false),

@@ -102,7 +102,7 @@ class PosRenderTest {
     }
 
     @Composable
-    private fun Till(compact: Boolean, cartOpen: Boolean = false) {
+    private fun Till(compact: Boolean, cartOpen: Boolean = false, items: List<SalesSheetItem> = this.items) {
         val padding = if (compact) 10.dp else 16.dp
         Column(Modifier.fillMaxSize().padding(padding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -152,9 +152,29 @@ class PosRenderTest {
         paint("phone-cart-open", 390, 700) { Till(compact = true, cartOpen = true) }
     }
 
+    /** Every drawing of the NoctuList pack on the till, with real names, plus a few plain emojis. */
+    private val packItems = com.eventmanager.app.ui.components.noctuDrinkPack.mapIndexed { i, drink ->
+        val name = drink.searchText.split(' ').filter { it.isNotEmpty() }.take(2).joinToString(" ") { w -> w.replaceFirstChar { it.uppercase() } }
+        SalesSheetItem(id = 100L + i, name = name, price = 3.0 + (i % 8), emoji = drink.token)
+    }
+    private val mixed = packItems.take(9) + listOf(
+        SalesSheetItem(id = 90, name = "Maté", price = 5.0, emoji = "🧉"),
+        SalesSheetItem(id = 91, name = "Gin tonic", price = 12.0, emoji = "🍸"),
+        SalesSheetItem(id = 92, name = "Chips paprika", price = 3.0, emoji = "🥔"),
+    )
+
+    @Test
+    fun noctuListPackFitsOnTheTill() {
+        paint("pack-tablet-12", 1194, 700) { Till(compact = false, items = mixed) }
+        paint("pack-desktop-12", 1600, 950) { Till(compact = false, items = mixed) }
+        paint("pack-tablet-all", 1194, 834) { Till(compact = false, items = packItems) }
+        paint("pack-desktop-all", 1600, 950, dark = false) { Till(compact = false, items = packItems) }
+        paint("pack-phone", 390, 760) { Till(compact = true, items = mixed) }
+    }
+
     @Test
     fun emojiPickerShowsTheNoctuListPackFirst() {
-        paint("emoji-picker", 520, 560) {
+        paint("emoji-picker", 560, 660) {
             Box(Modifier.padding(16.dp)) { com.eventmanager.app.ui.components.EmojiPickerContent(onEmojiPicked = {}) }
         }
     }

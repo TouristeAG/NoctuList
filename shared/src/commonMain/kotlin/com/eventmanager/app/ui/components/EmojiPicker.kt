@@ -113,7 +113,7 @@ internal fun EmojiPickerContent(
                 )
             }
         }
-        Box(modifier = Modifier.fillMaxWidth().height(320.dp)) {
+        Box(modifier = Modifier.fillMaxWidth().height(420.dp)) {
             when {
                 catalog == null -> CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
                 sections.all { it.emojis.isEmpty() } -> Text(
@@ -123,7 +123,7 @@ internal fun EmojiPickerContent(
                     modifier = Modifier.align(Alignment.Center)
                 )
                 else -> LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 44.dp),
+                    columns = GridCells.Adaptive(minSize = 66.dp),
                     state = gridState,
                     modifier = Modifier.fillMaxSize(),
                     horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -168,9 +168,9 @@ private fun EmojiCell(entry: EmojiEntry, onEmojiPicked: (String) -> Unit, showVa
                 onClick = { onEmojiPicked(entry.emoji) },
                 onLongClick = if (hasTones) ({ showVariants = true }) else null
             )
-            .padding(4.dp)
+            .padding(3.dp)
     ) {
-        ItemEmoji(entry.emoji, 40.dp, MaterialTheme.typography.headlineSmall)
+        ItemEmoji(entry.emoji, 60.dp, MaterialTheme.typography.headlineSmall)
         if (hasTones) {
             Canvas(Modifier.align(Alignment.BottomEnd).size(5.dp)) {
                 drawPath(
@@ -182,7 +182,7 @@ private fun EmojiCell(entry: EmojiEntry, onEmojiPicked: (String) -> Unit, showVa
             }
         }
         if (showVariants) {
-            val lift = with(LocalDensity.current) { 52.dp.roundToPx() }
+            val lift = with(LocalDensity.current) { 64.dp.roundToPx() }
             Popup(
                 alignment = Alignment.TopCenter,
                 offset = IntOffset(0, -lift),
@@ -205,7 +205,7 @@ private fun EmojiCell(entry: EmojiEntry, onEmojiPicked: (String) -> Unit, showVa
 }
 
 @Composable
-private fun EmojiChip(text: String, selected: Boolean, size: Dp = 44.dp, onClick: () -> Unit) {
+private fun EmojiChip(text: String, selected: Boolean, size: Dp = 52.dp, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         shape = MaterialTheme.shapes.small,
@@ -213,7 +213,7 @@ private fun EmojiChip(text: String, selected: Boolean, size: Dp = 44.dp, onClick
         modifier = Modifier.size(size)
     ) {
         Box(contentAlignment = Alignment.Center) {
-            ItemEmoji(text, size - 14.dp, if (size < 44.dp) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge)
+            ItemEmoji(text, size - 12.dp, MaterialTheme.typography.titleLarge)
         }
     }
 }
@@ -233,10 +233,10 @@ fun EmojiPickerField(
         Surface(
             tonalElevation = 2.dp,
             shape = MaterialTheme.shapes.medium,
-            modifier = Modifier.size(56.dp)
+            modifier = Modifier.size(64.dp)
         ) {
             Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                ItemEmoji(emoji, 44.dp, MaterialTheme.typography.headlineMedium)
+                ItemEmoji(emoji, 52.dp, MaterialTheme.typography.headlineMedium)
             }
         }
         OutlinedButton(onClick = { showPicker = true }) {
