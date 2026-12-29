@@ -2550,7 +2550,7 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="portal_signup_link_title">पंजीकरण फ़ॉर्म</string>
     <string name="portal_signup_link_body">यह एक बार इस्तेमाल होने वाला लिंक नए स्वयंसेवक को भेजें। यह 7 दिन तक मान्य है। जमा करते ही उनकी प्रोफ़ाइल यहाँ दिखेगी।</string>
     <string name="portal_signup_link_creating">लिंक बनाया जा रहा है…</string>
-    <string name="portal_signup_link_failed">लिंक नहीं बन सका। कनेक्शन जाँचें और देखें कि नवीनतम नियम प्रकाशित हैं (Firebase सेटअप पेज, चरण 4)।</string>
+    <string name="portal_signup_link_failed">लिंक नहीं बन सका। कनेक्शन जाँचें और देखें कि नवीनतम नियम प्रकाशित हैं (Firebase सेटअप पेज, चरण 5)।</string>
     <string name="portal_signup_link_waiting">पंजीकरण की प्रतीक्षा…</string>
     <string name="portal_signup_link_received">पंजीकरण मिला। स्वयंसेवक जोड़ा जा रहा है…</string>
     <string name="portal_signup_link_done">नया स्वयंसेवक जोड़ दिया गया है।</string>

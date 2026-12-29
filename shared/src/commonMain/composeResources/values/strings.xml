@@ -2556,7 +2556,7 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="portal_signup_link_title">Registration form</string>
     <string name="portal_signup_link_body">Send this single-use link to the new volunteer. It stays valid for 7 days. Their profile appears here as soon as they submit it.</string>
     <string name="portal_signup_link_creating">Creating the link…</string>
-    <string name="portal_signup_link_failed">The link could not be created. Check the connection and that the latest rules are published (Firebase setup page, step 4).</string>
+    <string name="portal_signup_link_failed">The link could not be created. Check the connection and that the latest rules are published (Firebase setup page, step 5).</string>
     <string name="portal_signup_link_waiting">Waiting for the registration…</string>
     <string name="portal_signup_link_received">Registration received. Adding the volunteer…</string>
     <string name="portal_signup_link_done">The new volunteer has been added.</string>

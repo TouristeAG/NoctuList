@@ -2545,7 +2545,7 @@
     <string name="portal_signup_link_title">注册表单</string>
     <string name="portal_signup_link_body">将此一次性链接发送给新志愿者，7 天内有效。对方提交后，其资料会立即显示在这里。</string>
     <string name="portal_signup_link_creating">正在创建链接…</string>
-    <string name="portal_signup_link_failed">无法创建链接。请检查网络连接，并确认最新规则已发布（Firebase 设置页面，第 4 步）。</string>
+    <string name="portal_signup_link_failed">无法创建链接。请检查网络连接，并确认最新规则已发布（Firebase 设置页面，第 5 步）。</string>
     <string name="portal_signup_link_waiting">等待注册…</string>
     <string name="portal_signup_link_received">已收到注册，正在添加志愿者…</string>
     <string name="portal_signup_link_done">新志愿者已添加。</string>

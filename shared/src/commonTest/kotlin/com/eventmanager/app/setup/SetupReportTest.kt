@@ -19,7 +19,7 @@ class SetupReportTest {
             os = "Mac OS X 14", versions = "node v22, firebase-tools 15",
         )
         val report = OutputRedactor { listOf("abcd efgh") }.redact(raw)
-        assertContains(report, "Step 9")
+        assertContains(report, "Step 10")
         assertContains(report, "BUILD_SA_PERMISSION")
         assertContains(report, "missing permission on the build service account")
         assertContains(report, "role granted")

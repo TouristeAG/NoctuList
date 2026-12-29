@@ -355,7 +355,7 @@ class SetupRunnerTest {
         val error = (state.getValue(SetupStepId.SERVER) as StepState.Error).error
         assertFalse("abcd" in error.details || "abcd" in error.headline)
         val report = r.report(SetupStepId.SERVER)
-        assertTrue("Step 9" in report && "refused for" in report)
+        assertTrue("Step 10" in report && "refused for" in report)
         assertFalse("abcd" in report)
     }
 

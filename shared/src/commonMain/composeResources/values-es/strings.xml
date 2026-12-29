@@ -2545,7 +2545,7 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="portal_signup_link_title">Formulario de inscripción</string>
     <string name="portal_signup_link_body">Envía este enlace de un solo uso al nuevo voluntario. Es válido durante 7 días. Su perfil aparece aquí en cuanto lo envíe.</string>
     <string name="portal_signup_link_creating">Creando el enlace…</string>
-    <string name="portal_signup_link_failed">No se pudo crear el enlace. Compruebe la conexión y que las últimas reglas estén publicadas (página de configuración de Firebase, paso 4).</string>
+    <string name="portal_signup_link_failed">No se pudo crear el enlace. Compruebe la conexión y que las últimas reglas estén publicadas (página de configuración de Firebase, paso 5).</string>
     <string name="portal_signup_link_waiting">Esperando la inscripción…</string>
     <string name="portal_signup_link_received">Inscripción recibida. Añadiendo al voluntario…</string>
     <string name="portal_signup_link_done">Se ha añadido el nuevo voluntario.</string>

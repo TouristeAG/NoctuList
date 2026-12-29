@@ -21,8 +21,8 @@ class FirebaseOrgCreationSourceTest {
 
     @Test
     fun adminOfActiveOrg_isNamedAsSource() = runBlocking {
-        val gateway = RolesGateway(mapOf("Collectif" to "admin", "Bar" to "admin"))
-        val settings = settings(active = "Collectif", configured = listOf("Collectif", "Bar", newOrg))
+        val gateway = RolesGateway(mapOf("Collectif" to "admin", "Le-Bar" to "admin"))
+        val settings = settings(active = "Collectif", configured = listOf("Collectif", "Le-Bar", newOrg))
 
         create(gateway, settings)
 
@@ -31,18 +31,18 @@ class FirebaseOrgCreationSourceTest {
 
     @Test
     fun memberOfActiveOrg_namesAnotherConfiguredOrgWhereAdmin() = runBlocking {
-        val gateway = RolesGateway(mapOf("Collectif" to "member", "Bar" to "admin"))
-        val settings = settings(active = "Collectif", configured = listOf("Collectif", "Bar", newOrg))
+        val gateway = RolesGateway(mapOf("Collectif" to "member", "Le-Bar" to "admin"))
+        val settings = settings(active = "Collectif", configured = listOf("Collectif", "Le-Bar", newOrg))
 
         create(gateway, settings)
 
-        assertEquals("Bar", memberWrite(gateway).data["sourceOrgId"])
+        assertEquals("Le-Bar", memberWrite(gateway).data["sourceOrgId"])
     }
 
     @Test
     fun theNewOrgItselfIsNeverTheSource() = runBlocking {
-        val gateway = RolesGateway(mapOf(newOrg to "admin", "Bar" to "member"))
-        val settings = settings(active = newOrg, configured = listOf(newOrg, "Bar"))
+        val gateway = RolesGateway(mapOf(newOrg to "admin", "Le-Bar" to "member"))
+        val settings = settings(active = newOrg, configured = listOf(newOrg, "Le-Bar"))
 
         create(gateway, settings)
 
@@ -61,12 +61,12 @@ class FirebaseOrgCreationSourceTest {
 
     @Test
     fun unreadableRole_isSkipped() = runBlocking {
-        val gateway = RolesGateway(mapOf("Bar" to "admin"), failingOrgs = setOf("Collectif"))
-        val settings = settings(active = "Collectif", configured = listOf("Collectif", "Bar", newOrg))
+        val gateway = RolesGateway(mapOf("Le-Bar" to "admin"), failingOrgs = setOf("Collectif"))
+        val settings = settings(active = "Collectif", configured = listOf("Collectif", "Le-Bar", newOrg))
 
         create(gateway, settings)
 
-        assertEquals("Bar", memberWrite(gateway).data["sourceOrgId"])
+        assertEquals("Le-Bar", memberWrite(gateway).data["sourceOrgId"])
     }
 
     @Test
