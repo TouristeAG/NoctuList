@@ -319,7 +319,7 @@ internal fun <T> PickerField(
                 textStyle = if (dense) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.menuAnchor().fillMaxWidth().semantics { contentDescription = label },
             )
-            AdminDropdownTapArea { open = !open }
+            AdminDropdownTapArea(expanded = open) { open = !open }
         }
         ExposedDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             options.forEach { option ->

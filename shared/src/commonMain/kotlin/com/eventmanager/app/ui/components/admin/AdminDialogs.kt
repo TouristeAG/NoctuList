@@ -66,6 +66,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -114,6 +115,7 @@ import com.eventmanager.app.ui.components.admin.AdminHoverScale
 import com.eventmanager.app.ui.components.admin.AdminRowPressScale
 import com.eventmanager.app.ui.components.admin.adminCardColor
 import com.eventmanager.app.ui.components.admin.SuccessCheck
+import kotlin.time.TimeSource
 
 // ---------------------------------------------------------------- tones
 
@@ -811,10 +813,24 @@ val AdminFieldShape = RoundedCornerShape(14.dp)
  * It reads the gesture before its parents: in a bottom sheet the sheet takes any move as the start
  * of a drag and would cancel a plain clickable. A press that stays within the touch slop opens the
  * menu; a longer move is left to the sheet.
+ *
+ * Pass [expanded] so a tap on the field closes an open menu. On Android the touch first closes the
+ * menu as a touch outside it, then reaches this area: without [expanded] the toggle would open the
+ * menu again. A tap that lands while the menu is closed, or less than [REOPEN_GUARD_MS] after it
+ * closed, only leaves it closed.
  */
 @Composable
-fun BoxScope.AdminDropdownTapArea(onClick: () -> Unit) {
+fun BoxScope.AdminDropdownTapArea(expanded: Boolean? = null, onClick: () -> Unit) {
     val latestOnClick by rememberUpdatedState(onClick)
+    val latestExpanded by rememberUpdatedState(expanded)
+    val closedAt = remember { arrayOf<TimeSource.Monotonic.ValueTimeMark?>(null) }
+    val wasExpanded = remember { booleanArrayOf(false) }
+    SideEffect {
+        if (expanded != null) {
+            if (wasExpanded[0] && !expanded) closedAt[0] = TimeSource.Monotonic.markNow()
+            wasExpanded[0] = expanded
+        }
+    }
     Box(
         Modifier
             .matchParentSize()
@@ -822,13 +838,14 @@ fun BoxScope.AdminDropdownTapArea(onClick: () -> Unit) {
             .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    val openAtDown = latestExpanded == true
                     val slop = viewConfiguration.touchSlop
                     while (true) {
                         val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
                         if ((change.position - down.position).getDistance() > slop) break
                         if (!change.pressed) {
                             change.consume()
-                            latestOnClick()
+                            if (!dropdownTapJustClosed(openAtDown, latestExpanded, closedAt[0])) latestOnClick()
                             break
                         }
                     }
@@ -836,6 +853,23 @@ fun BoxScope.AdminDropdownTapArea(onClick: () -> Unit) {
             }
             .semantics { role = Role.DropdownList; onClick { latestOnClick(); true } },
     )
+}
+
+/** How long after a menu closes a tap on its field counts as the tap that closed it. */
+internal const val REOPEN_GUARD_MS = 400L
+
+/**
+ * True when the tap on a drop-down field must not toggle it: the menu was open when the finger
+ * went down and is closed now, or it closed a moment ago (the popup took the touch as outside).
+ */
+internal fun dropdownTapJustClosed(
+    openAtDown: Boolean,
+    expandedNow: Boolean?,
+    closedAt: TimeSource.Monotonic.ValueTimeMark?,
+): Boolean {
+    if (expandedNow != false) return false
+    if (openAtDown) return true
+    return closedAt != null && closedAt.elapsedNow().inWholeMilliseconds < REOPEN_GUARD_MS
 }
 
 /** Colours of the text fields inside admin dialogs: visible border, accent ring when focused. */

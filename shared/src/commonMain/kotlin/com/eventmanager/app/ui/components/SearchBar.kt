@@ -196,7 +196,7 @@ fun SearchBarWithFilter(
                                 unfocusedTextColor = MaterialTheme.colorScheme.onSurface
                             )
                         )
-                        AdminDropdownTapArea { showFilterDropdown = !showFilterDropdown }
+                        AdminDropdownTapArea(expanded = showFilterDropdown) { showFilterDropdown = !showFilterDropdown }
                     }
 
                     ExposedDropdownMenu(

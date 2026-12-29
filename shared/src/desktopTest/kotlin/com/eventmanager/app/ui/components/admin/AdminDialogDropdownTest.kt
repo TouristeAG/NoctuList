@@ -61,7 +61,7 @@ class AdminDialogDropdownTest {
                                     .menuAnchor()
                                     .onGloballyPositioned { center = it.boundsInWindow().center },
                             )
-                            AdminDropdownTapArea { expanded = !expanded; if (expanded) opened = true }
+                            AdminDropdownTapArea(expanded = expanded) { expanded = !expanded; if (expanded) opened = true }
                             }
                             ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                                 DropdownMenuItem(text = { Text("Femme") }, onClick = { expanded = false })

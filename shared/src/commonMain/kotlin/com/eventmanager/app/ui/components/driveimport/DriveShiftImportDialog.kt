@@ -292,7 +292,7 @@ internal fun SharedImportSettingsCard(
                         modifier = Modifier.menuAnchor().fillMaxWidth(),
                         shape = RoundedCornerShape(14.dp),
                     )
-                    AdminDropdownTapArea { onVenueDropdownChange(!showVenueDropdown) }
+                    AdminDropdownTapArea(expanded = showVenueDropdown) { onVenueDropdownChange(!showVenueDropdown) }
                 }
                 ExposedDropdownMenu(
                     expanded = showVenueDropdown,
@@ -483,7 +483,7 @@ internal fun DriveImportProfileCard(
                         modifier = Modifier.menuAnchor().fillMaxWidth(),
                         shape = RoundedCornerShape(14.dp),
                     )
-                    AdminDropdownTapArea { showJobTypeDropdown = !showJobTypeDropdown }
+                    AdminDropdownTapArea(expanded = showJobTypeDropdown) { showJobTypeDropdown = !showJobTypeDropdown }
                 }
                 ExposedDropdownMenu(
                     expanded = showJobTypeDropdown,
@@ -521,7 +521,7 @@ internal fun DriveImportProfileCard(
                             modifier = Modifier.menuAnchor().fillMaxWidth(),
                             shape = RoundedCornerShape(14.dp),
                         )
-                        AdminDropdownTapArea { showShiftTimeDropdown = !showShiftTimeDropdown }
+                        AdminDropdownTapArea(expanded = showShiftTimeDropdown) { showShiftTimeDropdown = !showShiftTimeDropdown }
                     }
                     ExposedDropdownMenu(
                         expanded = showShiftTimeDropdown,

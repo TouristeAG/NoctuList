@@ -572,7 +572,7 @@ private fun Picker(label: String, options: List<String>, selected: String, onSel
                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
                 modifier = Modifier.menuAnchor().fillMaxWidth(),
             )
-            AdminDropdownTapArea { expanded = !expanded }
+            AdminDropdownTapArea(expanded = expanded) { expanded = !expanded }
         }
         ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             options.forEach { option ->

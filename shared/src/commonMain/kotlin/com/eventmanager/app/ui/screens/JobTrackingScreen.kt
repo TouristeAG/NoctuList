@@ -398,7 +398,7 @@ fun EditJobDialog(
                                 .menuAnchor()
                                 .fillMaxWidth()
                         )
-                        AdminDropdownTapArea { showJobTypeDropdown = !showJobTypeDropdown }
+                        AdminDropdownTapArea(expanded = showJobTypeDropdown) { showJobTypeDropdown = !showJobTypeDropdown }
                     }
                     
                     ExposedDropdownMenu(
@@ -461,7 +461,7 @@ fun EditJobDialog(
                                 .menuAnchor()
                                 .fillMaxWidth()
                         )
-                        AdminDropdownTapArea { showVenueDropdown = !showVenueDropdown }
+                        AdminDropdownTapArea(expanded = showVenueDropdown) { showVenueDropdown = !showVenueDropdown }
                     }
                     
                     ExposedDropdownMenu(
@@ -520,7 +520,7 @@ fun EditJobDialog(
                                     .menuAnchor()
                                     .fillMaxWidth()
                             )
-                            AdminDropdownTapArea { showShiftTimeDropdown = !showShiftTimeDropdown }
+                            AdminDropdownTapArea(expanded = showShiftTimeDropdown) { showShiftTimeDropdown = !showShiftTimeDropdown }
                         }
                         
                         ExposedDropdownMenu(

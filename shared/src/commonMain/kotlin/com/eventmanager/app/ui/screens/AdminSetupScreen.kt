@@ -685,7 +685,7 @@ private fun AdminVolunteerFormPage(
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedGender) },
                     modifier = Modifier.fillMaxWidth().menuAnchor(),
                 )
-                AdminDropdownTapArea { expandedGender = !expandedGender }
+                AdminDropdownTapArea(expanded = expandedGender) { expandedGender = !expandedGender }
             }
             ExposedDropdownMenu(
                 expanded = expandedGender,

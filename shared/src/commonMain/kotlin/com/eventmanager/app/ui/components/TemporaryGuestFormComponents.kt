@@ -209,7 +209,7 @@ fun TemporaryGuestVenueDropdown(
                     .menuAnchor()
                     .fillMaxWidth(),
             )
-            AdminDropdownTapArea { expanded = !expanded }
+            AdminDropdownTapArea(expanded = expanded) { expanded = !expanded }
         }
         ExposedDropdownMenu(
             expanded = expanded,
