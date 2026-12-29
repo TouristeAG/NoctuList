@@ -43,3 +43,20 @@ setup-helper/node_modules/
 
 # Document editor page sources (built into composeResources/files/richeditor)
 shared/richeditor-web/node_modules/
+
+# Backups
+*.bak
+*.backup
+*.orig
+
+# Claude and owner-only material (never on GitHub)
+.claude/
+CLAUDE.md
+docs/superpowers/
+docs/plans/
+docs/theme-tertiary-proposals/
+guides/
+
+# Design sources kept locally
+ICON/
+Launshscreen/
