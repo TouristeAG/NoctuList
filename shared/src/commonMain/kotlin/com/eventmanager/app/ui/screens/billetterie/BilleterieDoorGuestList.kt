@@ -103,6 +103,7 @@ import com.eventmanager.app.ui.components.admin.adminCardColor
 import com.eventmanager.app.ui.components.admin.adminEntrance
 import com.eventmanager.app.ui.components.admin.adminFieldColor
 import com.eventmanager.app.ui.components.admin.adminPress
+import com.eventmanager.app.ui.components.admin.rememberAdminEntrance
 import com.eventmanager.app.ui.components.rememberTemporaryGuestFeatures
 import com.eventmanager.app.ui.components.temporaryEntryValidatedLabel
 import com.eventmanager.app.ui.utils.GuestListDefaultZoneId
@@ -239,6 +240,8 @@ fun BilleterieDoorGuestList(
     var query by remember { mutableStateOf("") }
     var venue by remember { mutableStateOf<String?>(null) }
     var category by remember { mutableStateOf(DoorCategory.All) }
+    // Rows rise in when the list opens or a filter changes, never while scrolling through it.
+    val entrance = rememberAdminEntrance(category to venue)
     var selected by remember { mutableStateOf<FicheSubject?>(null) }
     var sheetOpen by remember { mutableStateOf(false) }
     var historyOpen by remember { mutableStateOf(false) }
@@ -481,7 +484,7 @@ fun BilleterieDoorGuestList(
                                         },
                                         accessWidth = if (ficheShown) null else accessColumn,
                                         venueWidth = venueColumn,
-                                        modifier = Modifier.adminEntrance(index.coerceAtMost(10), key = category to venue).animateItem(),
+                                        modifier = Modifier.adminEntrance(index.coerceAtMost(10), key = category to venue, entrance = entrance).animateItem(),
                                     )
                                 }
                             }
@@ -561,7 +564,7 @@ fun BilleterieDoorGuestList(
                                         selected = row.subject
                                         sheetOpen = true
                                     },
-                                    modifier = Modifier.adminEntrance(index.coerceAtMost(10), key = category to venue).animateItem(),
+                                    modifier = Modifier.adminEntrance(index.coerceAtMost(10), key = category to venue, entrance = entrance).animateItem(),
                                 )
                             }
                         }
