@@ -93,6 +93,11 @@ fun AdminAuthRoute(
     val guests by viewModel.guests.collectAsState()
     val volunteers by viewModel.volunteers.collectAsState()
     val isSyncing by viewModel.isSyncing.collectAsState()
+    // The demo has no badge to present: it opens the admin pages as its made-up admin.
+    if (com.eventmanager.app.data.demo.DemoMode.active) {
+        LaunchedEffect(Unit) { onAuthSuccess(com.eventmanager.app.data.demo.DemoMode.DEMO_ADMIN_NAME) }
+        return
+    }
     LaunchedEffect(Unit) {
         viewModel.prepareForAdminAuthentication()
     }

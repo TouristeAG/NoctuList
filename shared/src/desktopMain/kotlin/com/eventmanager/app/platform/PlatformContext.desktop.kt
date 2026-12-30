@@ -8,7 +8,10 @@ actual class PlatformContext internal constructor(
     val dataDir: File
 )
 
-fun desktopDataDir(): File = File(System.getProperty("user.home"), ".noctulist")
+/** The demo profile (see [DesktopDemoMode]) gets its own folder inside the real one. */
+fun desktopDataDir(): File =
+    if (DesktopDemoMode.active) DesktopDemoMode.dataDir
+    else File(System.getProperty("user.home"), ".noctulist")
 
 /**
  * Java Preferences node holding the app settings. A development run can pass
@@ -16,6 +19,11 @@ fun desktopDataDir(): File = File(System.getProperty("user.home"), ".noctulist")
  * (macOS stores Preferences per user, whatever `user.home` says).
  */
 fun desktopPreferencesNode(): String =
+    if (DesktopDemoMode.active) DesktopDemoMode.preferencesNode(desktopRealPreferencesNode())
+    else desktopRealPreferencesNode()
+
+/** The real profile's node, whatever profile is running. */
+fun desktopRealPreferencesNode(): String =
     System.getProperty("noctulist.prefsNode")?.trim()?.takeIf { it.isNotEmpty() }
         ?: "com/eventmanager/app/noctulist"
 

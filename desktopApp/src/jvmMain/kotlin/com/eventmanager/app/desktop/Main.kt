@@ -88,7 +88,11 @@ fun main() {
         val settingsManager = SettingsManager(platformContext)
         FileAppLogger.init(platformContext, settingsManager)
         bootstrapAppLocale(settingsManager.getLanguage())
-        runCatching {
+        // The demo profile: its own database filled with made-up data, no remote backend.
+        if (com.eventmanager.app.platform.DesktopDemoMode.active) {
+            com.eventmanager.app.platform.DesktopDemoMode.prepare(platformContext, settingsManager)
+        }
+        if (!com.eventmanager.app.platform.DesktopDemoMode.active) runCatching {
             com.eventmanager.app.data.remote.FirebaseBootstrap.ensureInitialized(
                 platformContext,
                 com.eventmanager.app.data.remote.FirebaseOptionsReader.fromSettings(settingsManager),

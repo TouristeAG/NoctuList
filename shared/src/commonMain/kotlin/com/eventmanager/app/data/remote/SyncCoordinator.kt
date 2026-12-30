@@ -32,8 +32,11 @@ class SyncCoordinator(
     private val _crudSoftLocked = MutableStateFlow(false)
     val crudSoftLocked: StateFlow<Boolean> = _crudSoftLocked.asStateFlow()
 
+    private val demoBackend by lazy { DemoOfflineBackend() }
+
     fun activeBackend(): RemoteBackend =
-        when (settingsManager.getBackendType()) {
+        if (com.eventmanager.app.data.demo.DemoMode.active) demoBackend
+        else when (settingsManager.getBackendType()) {
             BackendType.FIREBASE -> firebaseBackend ?: sheetsBackend
             BackendType.SHEETS -> sheetsBackend
         }
