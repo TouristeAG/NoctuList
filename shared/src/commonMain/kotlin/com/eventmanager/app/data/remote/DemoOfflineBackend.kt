@@ -18,7 +18,7 @@ import kotlinx.coroutines.CoroutineScope
  * Every sync "succeeds" at once so no screen waits or shows a connection error.
  */
 class DemoOfflineBackend : RemoteBackend {
-    override val backendType: BackendType = BackendType.SHEETS
+    override val backendType: BackendType = BackendType.FIREBASE
     private val ok = SyncResult.Success("demo")
 
     override fun startBackgroundRemoteSync(scope: CoroutineScope) = Unit

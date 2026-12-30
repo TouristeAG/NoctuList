@@ -1,5 +1,12 @@
 package com.eventmanager.app.ui.setup
 
+import com.eventmanager.app.ui.components.admin.AdminShapes
+import com.eventmanager.app.ui.components.admin.adminTextFieldColors
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import com.eventmanager.app.ui.components.admin.AdminButtonKind
+import com.eventmanager.app.ui.components.admin.AdminDialogButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -166,17 +173,17 @@ internal fun PortalGoogleGuide(projectId: String, siteUrl: String) {
             label = { Text(stringResource(Res.string.setup_google_domain_field)) },
             placeholder = { Text("benevoles.example.org") },
             singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth(), colors = adminTextFieldColors(), shape = AdminShapes.row,
         )
 
         Text(stringResource(Res.string.setup_google_client_step), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
         if (clientUrl.isNotBlank()) {
-            OutlinedButton(onClick = { open(clientUrl) }) { Text("↗  ${stringResource(Res.string.setup_google_open_client)}") }
+            AdminDialogButton(text = stringResource(Res.string.setup_google_open_client), onClick = { open(clientUrl) }, kind = AdminButtonKind.Secondary, icon = Icons.AutoMirrored.Filled.OpenInNew)
         } else {
             Text(stringResource(Res.string.setup_google_find_client), style = MaterialTheme.typography.bodySmall)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { open(SetupLinks.providers(projectId)) }) { Text("↗  ${stringResource(Res.string.setup_google_open_provider)}") }
-                OutlinedButton(onClick = { open(SetupLinks.credentials(projectId)) }) { Text("↗  ${stringResource(Res.string.setup_google_open_client)}") }
+                AdminDialogButton(text = stringResource(Res.string.setup_google_open_provider), onClick = { open(SetupLinks.providers(projectId)) }, kind = AdminButtonKind.Secondary, icon = Icons.AutoMirrored.Filled.OpenInNew)
+                AdminDialogButton(text = stringResource(Res.string.setup_google_open_client), onClick = { open(SetupLinks.credentials(projectId)) }, kind = AdminButtonKind.Secondary, icon = Icons.AutoMirrored.Filled.OpenInNew)
             }
         }
         Text(stringResource(Res.string.setup_google_redirects), style = MaterialTheme.typography.labelLarge)
@@ -186,9 +193,7 @@ internal fun PortalGoogleGuide(projectId: String, siteUrl: String) {
 
         if (custom != null) {
             Text(stringResource(Res.string.setup_google_domain_step), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-            OutlinedButton(onClick = { open(PortalGoogleRedirects.authorizedDomainsUrl(projectId)) }) {
-                Text("↗  ${stringResource(Res.string.setup_google_open_domains)}")
-            }
+            AdminDialogButton(text = stringResource(Res.string.setup_google_open_domains), onClick = { open(PortalGoogleRedirects.authorizedDomainsUrl(projectId)) }, kind = AdminButtonKind.Secondary, icon = Icons.AutoMirrored.Filled.OpenInNew)
             CopyableUrlBox(url = custom.removePrefix("https://"))
         }
 
@@ -213,8 +218,7 @@ private fun RulesCopyButton(idle: StringResource, done: StringResource, error: S
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
     var status by remember { mutableStateOf(idle) }
-    OutlinedButton(
-        onClick = {
+    AdminDialogButton(text = stringResource(status), onClick = {
             scope.launch {
                 val text = runCatching { load() }.getOrNull()
                 if (text.isNullOrBlank()) {
@@ -225,6 +229,5 @@ private fun RulesCopyButton(idle: StringResource, done: StringResource, error: S
                 }
             }
         },
-        modifier = Modifier.fillMaxWidth(),
-    ) { Text(stringResource(status)) }
+        modifier = Modifier.fillMaxWidth(), kind = AdminButtonKind.Secondary)
 }

@@ -525,7 +525,7 @@ fun SetupWizardScreen(
     // The first sync starts by itself; once it is over the real counts are read and the final
     // page opens.
     LaunchedEffect(currentStep) {
-        if (currentStep == SetupStep.FIRST_SYNC && !firstSyncRunning && !firstSyncDone) runFirstSync()
+        if (currentStep == SetupStep.FIRST_SYNC && selectedPath != null && !firstSyncRunning && !firstSyncDone) runFirstSync()
     }
     LaunchedEffect(firstSyncDone) {
         if (!firstSyncDone) return@LaunchedEffect
@@ -570,7 +570,10 @@ fun SetupWizardScreen(
         SetupStep.FIRST_SYNC -> firstSyncError != null && !firstSyncRunning
         else -> true
     }
-    fun onContinue() {
+    // The leaving page stays on screen (and clickable) while the new one slides in: a click on
+    // its buttons must not move the wizard a second time.
+    fun onContinue(fromPage: Int) {
+        if (fromPage != page) return
         when (currentStep) {
             SetupStep.FIREBASE_PROJECT, SetupStep.JOIN_ORG -> persistFirebaseFields()
             SetupStep.FIRST_SYNC -> {
@@ -596,7 +599,7 @@ fun SetupWizardScreen(
                         applyLocaleChange(platformContext)
                     }
                 },
-                onStart = { goTo(page + 1) },
+                onStart = { if (steps.getOrNull(page) == SetupStep.WELCOME) goTo(page + 1) },
                 showDemo = supportsSetupDemo(),
                 demoStarting = demoStarting,
                 demoError = demoError,
@@ -829,7 +832,7 @@ fun SetupWizardScreen(
                                         if (canGoBack) {
                                             AdminDialogButton(
                                                 text = stringResource(Res.string.setup_back),
-                                                onClick = { goTo(page - 1) },
+                                                onClick = { if (shownPage == page) goTo(page - 1) },
                                                 kind = AdminButtonKind.Text,
                                                 icon = Icons.AutoMirrored.Filled.ArrowBack,
                                             )
@@ -838,7 +841,7 @@ fun SetupWizardScreen(
                                         if (showPrimary) {
                                             AdminDialogButton(
                                                 text = primaryLabel,
-                                                onClick = { onContinue() },
+                                                onClick = { onContinue(shownPage) },
                                                 enabled = continueEnabled,
                                                 modifier = Modifier.widthIn(min = 160.dp),
                                             )
@@ -853,7 +856,7 @@ fun SetupWizardScreen(
                                 Modifier.fillMaxWidth().padding(start = 4.dp, end = 20.dp, top = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                IconButton(onClick = { goTo(page - 1) }, enabled = canGoBack) {
+                                IconButton(onClick = { if (shownPage == page) goTo(page - 1) }, enabled = canGoBack) {
                                     Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.setup_back))
                                 }
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -889,7 +892,7 @@ fun SetupWizardScreen(
                                 ) {
                                     AdminDialogButton(
                                         text = primaryLabel,
-                                        onClick = { onContinue() },
+                                        onClick = { onContinue(shownPage) },
                                         enabled = continueEnabled,
                                         modifier = if (layout == SetupLayout.Phone) Modifier.fillMaxWidth() else Modifier.widthIn(min = 200.dp),
                                     )

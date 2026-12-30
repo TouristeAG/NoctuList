@@ -35,13 +35,13 @@ import com.eventmanager.app.resources.setup_demo_quit_body
 import com.eventmanager.app.resources.setup_demo_quit_title
 import org.jetbrains.compose.resources.stringResource
 
-/** A small pill at the top of the window while the demo runs, with the way out. */
+/** A small pill at the bottom of the window while the demo runs, with the way out. */
 @Composable
 fun BoxScope.DesktopDemoBanner() {
     if (!DesktopDemoMode.active) return
     var confirm by remember { mutableStateOf(false) }
     Surface(
-        modifier = Modifier.align(Alignment.TopCenter).padding(top = 8.dp),
+        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp),
         shape = AdminShapes.pill,
         color = adminCardColor(),
         border = BorderStroke(1.dp, adminBorderColor()),

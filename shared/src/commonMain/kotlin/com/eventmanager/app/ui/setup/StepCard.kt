@@ -1,5 +1,14 @@
 package com.eventmanager.app.ui.setup
 
+import com.eventmanager.app.ui.components.admin.positiveContainerColor
+import com.eventmanager.app.ui.components.admin.popOn
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import com.eventmanager.app.ui.components.admin.AdminButtonKind
+import com.eventmanager.app.ui.components.admin.AdminDialogButton
 import com.eventmanager.app.ui.components.admin.adminContentSize
 import com.eventmanager.app.ui.components.admin.AdminShapes
 import com.eventmanager.app.ui.components.admin.adminBorderColor
@@ -99,7 +108,7 @@ fun StepCard(
             if (!done || reopened) {
                 content()
             } else if (rerunnable) {
-                TextButton(onClick = { reopened = true }) { Text(stringResource(Res.string.setup_btn_run_again)) }
+                AdminDialogButton(text = stringResource(Res.string.setup_btn_run_again), onClick = { reopened = true }, kind = AdminButtonKind.Text)
             }
             when (state) {
                 is StepState.Running -> LogArea(state.log)
@@ -126,16 +135,16 @@ internal fun SetupCard(done: Boolean, modifier: Modifier = Modifier, content: @C
 @Composable
 internal fun NumberBadge(number: Int, done: Boolean) {
     Box(
-        Modifier.size(32.dp).clip(CircleShape).background(
-            if (done) positiveColor() else MaterialTheme.colorScheme.primaryContainer,
+        Modifier.size(32.dp).popOn(done).clip(CircleShape).background(
+            if (done) positiveContainerColor() else MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
         ),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            if (done) "✓" else number.toString(),
-            color = if (done) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onPrimaryContainer,
-            fontWeight = FontWeight.Bold,
-        )
+        if (done) {
+            Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp), tint = positiveColor())
+        } else {
+            Text(number.toString(), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+        }
     }
 }
 
@@ -214,23 +223,21 @@ private fun ErrorBox(
             Text(stringResource(errorSteps(error.id, step)), color = ink, style = MaterialTheme.typography.bodyMedium)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 error.link?.let { link ->
-                    OutlinedButton(onClick = { onOpenLink(link) }) { Text(stringResource(Res.string.setup_err_open_page)) }
+                    AdminDialogButton(text = stringResource(Res.string.setup_err_open_page), onClick = { onOpenLink(link) }, kind = AdminButtonKind.Secondary)
                 }
-                onRetry?.let { Button(onClick = it, enabled = retryEnabled) { Text(stringResource(Res.string.setup_err_retry)) } }
-                OutlinedButton(onClick = {
+                onRetry?.let { AdminDialogButton(text = stringResource(Res.string.setup_err_retry), onClick = it, enabled = retryEnabled) }
+                AdminDialogButton(text = stringResource(if (copied) Res.string.setup_err_report_copied else Res.string.setup_err_copy_report), onClick = {
                     clipboard.setText(AnnotatedString(report()))
                     copied = true
-                }) { Text(stringResource(if (copied) Res.string.setup_err_report_copied else Res.string.setup_err_copy_report)) }
+                }, kind = AdminButtonKind.Secondary)
             }
             if (!retryEnabled && step == SetupStepId.SERVER) {
                 Text(stringResource(Res.string.setup_err_retry_password), color = ink, style = MaterialTheme.typography.bodySmall)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = onShowManual) { Text(stringResource(Res.string.setup_btn_manual)) }
+                AdminDialogButton(text = stringResource(Res.string.setup_btn_manual), onClick = onShowManual, kind = AdminButtonKind.Text)
                 if (error.details.isNotBlank() || error.headline.isNotBlank()) {
-                    TextButton(onClick = { showDetails = !showDetails }) {
-                        Text(stringResource(if (showDetails) Res.string.setup_btn_hide_details else Res.string.setup_btn_details))
-                    }
+                    AdminDialogButton(text = stringResource(if (showDetails) Res.string.setup_btn_hide_details else Res.string.setup_btn_details), onClick = { showDetails = !showDetails }, kind = AdminButtonKind.Text)
                 }
             }
             if (showDetails) {

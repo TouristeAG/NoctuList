@@ -1,5 +1,13 @@
 package com.eventmanager.app.ui.setup
 
+import com.eventmanager.app.ui.components.admin.AdminButtonState
+import com.eventmanager.app.ui.components.admin.AdminShapes
+import com.eventmanager.app.ui.components.admin.adminTextFieldColors
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import com.eventmanager.app.ui.components.admin.AdminButtonKind
+import com.eventmanager.app.ui.components.admin.AdminDialogButton
 import com.eventmanager.app.ui.components.admin.AdminDropdownTapArea
 import androidx.compose.foundation.layout.Box
 
@@ -164,9 +172,7 @@ fun AutomaticTab(
             val busy = info.checking || states.values.any { it is StepState.Running || it is StepState.WaitingRetry }
             val scope = rememberCoroutineScope()
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { scope.launch { automation.refresh() } }, enabled = !busy) {
-                    Text(stringResource(Res.string.setup_check_all))
-                }
+                AdminDialogButton(text = stringResource(Res.string.setup_check_all), onClick = { scope.launch { automation.refresh() } }, enabled = !busy, kind = AdminButtonKind.Secondary)
                 if (info.checking) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
             }
         }
@@ -269,19 +275,17 @@ private fun StepControls(
             if (retryEnabled[step] != enabled) retryEnabled[step] = enabled
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(
-                onClick = {
+            AdminDialogButton(text = runLabel, state = if (busy) AdminButtonState.Loading else AdminButtonState.Idle, onClick = {
                     automation.run(step, input())
                 },
-                enabled = enabled && !busy,
-            ) { Text("▶  $runLabel") }
-            if (busy) TextButton(onClick = { automation.cancel() }) { Text(stringResource(Res.string.setup_btn_cancel)) }
+                enabled = enabled && !busy, icon = Icons.Default.PlayArrow)
+            if (busy) AdminDialogButton(text = stringResource(Res.string.setup_btn_cancel), onClick = { automation.cancel() }, kind = AdminButtonKind.Text)
         }
     }
 
     @Composable
     fun OpenButton(label: StringResource, url: String) {
-        OutlinedButton(onClick = { open(url) }) { Text("↗  ${stringResource(label)}") }
+        AdminDialogButton(text = stringResource(label), onClick = { open(url) }, kind = AdminButtonKind.Secondary, icon = Icons.AutoMirrored.Filled.OpenInNew)
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -294,8 +298,8 @@ private fun StepControls(
                         if (toolsState == ToolsState.BROKEN) Text(stringResource(Res.string.setup_tools_broken))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             val label = if (toolsState == ToolsState.OUTDATED) Res.string.setup_tools_update else Res.string.setup_tools_reinstall
-                            Button(onClick = { automation.reinstallTools() }, enabled = !anyBusy) { Text(stringResource(label)) }
-                            if (busy) TextButton(onClick = { automation.cancel() }) { Text(stringResource(Res.string.setup_btn_cancel)) }
+                            AdminDialogButton(text = stringResource(label), onClick = { automation.reinstallTools() }, enabled = !anyBusy)
+                            if (busy) AdminDialogButton(text = stringResource(Res.string.setup_btn_cancel), onClick = { automation.cancel() }, kind = AdminButtonKind.Text)
                         }
                     }
                 }
@@ -304,12 +308,8 @@ private fun StepControls(
                 if (account.isNotBlank()) {
                     Text(stringResource(Res.string.setup_signed_in_as, account))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { scope.launch { automation.signOut() } }, enabled = !anyBusy) {
-                            Text(stringResource(Res.string.setup_sign_out))
-                        }
-                        OutlinedButton(onClick = { scope.launch { automation.switchAccount() } }, enabled = !anyBusy) {
-                            Text(stringResource(Res.string.setup_switch_account))
-                        }
+                        AdminDialogButton(text = stringResource(Res.string.setup_sign_out), onClick = { scope.launch { automation.signOut() } }, enabled = !anyBusy, kind = AdminButtonKind.Secondary)
+                        AdminDialogButton(text = stringResource(Res.string.setup_switch_account), onClick = { scope.launch { automation.switchAccount() } }, enabled = !anyBusy, kind = AdminButtonKind.Secondary)
                     }
                 }
                 val challenge = loginChallenge
@@ -319,12 +319,10 @@ private fun StepControls(
                     var code by remember(challenge) { mutableStateOf("") }
                     LaunchedEffect(challenge) { open(challenge.url) }
                     Text(stringResource(Res.string.setup_login_session, challenge.sessionId), fontWeight = FontWeight.SemiBold)
-                    OutlinedButton(onClick = { open(challenge.url) }) { Text("↗  ${stringResource(Res.string.setup_login_open)}") }
-                    OutlinedTextField(code, { code = it.trim() }, label = { Text(stringResource(Res.string.setup_login_code)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    AdminDialogButton(text = stringResource(Res.string.setup_login_open), onClick = { open(challenge.url) }, kind = AdminButtonKind.Secondary, icon = Icons.AutoMirrored.Filled.OpenInNew)
+                    OutlinedTextField(code, { code = it.trim() }, label = { Text(stringResource(Res.string.setup_login_code)) }, singleLine = true, modifier = Modifier.fillMaxWidth(), colors = adminTextFieldColors(), shape = AdminShapes.row)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { automation.run(step, StepInput(authCode = code)) }, enabled = code.isNotBlank() && !busy) {
-                            Text(stringResource(Res.string.setup_login_finish))
-                        }
+                        AdminDialogButton(text = stringResource(Res.string.setup_login_finish), onClick = { automation.run(step, StepInput(authCode = code)) }, enabled = code.isNotBlank() && !busy)
                     }
                 }
             }
@@ -333,9 +331,9 @@ private fun StepControls(
                 var newId by remember { mutableStateOf("") }
                 var newName by remember { mutableStateOf("") }
                 if (projects.isNotEmpty()) Picker(stringResource(Res.string.setup_project_pick), projects, picked) { picked = it }
-                OutlinedTextField(newId, { newId = it.lowercase().trim() }, label = { Text(stringResource(Res.string.setup_project_new_id)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(newId, { newId = it.lowercase().trim() }, label = { Text(stringResource(Res.string.setup_project_new_id)) }, singleLine = true, modifier = Modifier.fillMaxWidth(), colors = adminTextFieldColors(), shape = AdminShapes.row)
                 if (newId.isNotBlank()) {
-                    OutlinedTextField(newName, { newName = it }, label = { Text(stringResource(Res.string.setup_project_new_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(newName, { newName = it }, label = { Text(stringResource(Res.string.setup_project_new_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth(), colors = adminTextFieldColors(), shape = AdminShapes.row)
                 }
                 RunButton(enabled = newId.isNotBlank() || picked.isNotBlank()) {
                     if (newId.isNotBlank()) StepInput(projectId = newId, newProjectName = newName.ifBlank { newId })
@@ -351,7 +349,7 @@ private fun StepControls(
             SetupStepId.PROVIDERS -> {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OpenButton(Res.string.setup_btn_open, SetupLinks.providers(projectId))
-                    Button(onClick = { automation.confirm(step) }) { Text(stringResource(Res.string.setup_btn_done)) }
+                    AdminDialogButton(text = stringResource(Res.string.setup_btn_done), onClick = { automation.confirm(step) })
                 }
             }
             SetupStepId.CONNECT -> {
@@ -359,13 +357,13 @@ private fun StepControls(
                 var clientSecret by remember { mutableStateOf("") }
                 OpenButton(Res.string.setup_btn_open, SetupLinks.credentials(projectId))
                 RedirectUris()
-                OutlinedTextField(clientId, { clientId = it.trim() }, label = { Text(stringResource(Res.string.setup_client_id)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(clientId, { clientId = it.trim() }, label = { Text(stringResource(Res.string.setup_client_id)) }, singleLine = true, modifier = Modifier.fillMaxWidth(), colors = adminTextFieldColors(), shape = AdminShapes.row)
                 OutlinedTextField(
                     clientSecret, { clientSecret = it.trim() },
                     label = { Text(stringResource(Res.string.setup_client_secret)) },
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth(), colors = adminTextFieldColors(), shape = AdminShapes.row,
                 )
                 RunButton { StepInput(webClientId = clientId, webClientSecret = clientSecret) }
                 Text(stringResource(Res.string.setup_connect_signin), style = MaterialTheme.typography.bodySmall)
@@ -379,7 +377,7 @@ private fun StepControls(
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OpenButton(Res.string.setup_open_blaze, SetupLinks.blaze(projectId))
                     OpenButton(Res.string.setup_btn_open, SetupLinks.storage(projectId))
-                    if (step !in confirmed) Button(onClick = { automation.confirm(step) }) { Text(stringResource(Res.string.setup_btn_done)) }
+                    if (step !in confirmed) AdminDialogButton(text = stringResource(Res.string.setup_btn_done), onClick = { automation.confirm(step) })
                 }
                 RunButton(enabled = step in confirmed)
             }
@@ -428,7 +426,7 @@ private fun StepControls(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                     modifier = Modifier.fillMaxWidth().onFocusChanged { focus ->
                         if (!focus.isFocused) mode = MailSetup.modeAfterTyping(sender, mode, modePicked)
-                    },
+                    }, colors = adminTextFieldColors(), shape = AdminShapes.row,
                 )
                 if (mode == MailMode.APP_PASSWORD) {
                     OutlinedTextField(
@@ -436,7 +434,7 @@ private fun StepControls(
                         label = { Text(stringResource(Res.string.setup_app_password)) },
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth(), colors = adminTextFieldColors(), shape = AdminShapes.row,
                     )
                 } else {
                     OutlinedTextField(
@@ -444,7 +442,7 @@ private fun StepControls(
                         label = { Text(stringResource(Res.string.setup_mail_from)) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth(), colors = adminTextFieldColors(), shape = AdminShapes.row,
                     )
                 }
                 if (region.isNotBlank()) Text(stringResource(Res.string.setup_region, region), style = MaterialTheme.typography.bodySmall)
@@ -463,7 +461,7 @@ private fun StepControls(
                         StepInput(gmailUser = sender, mailMode = MailMode.WORKSPACE, mailFrom = from.ifBlank { sender })
                     }
                     info.mailServiceAccount?.takeIf { it.clientId.isNotBlank() }?.let { sa ->
-                        Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
+                        Surface(shape = AdminShapes.tile, color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)) {
                             Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(stringResource(Res.string.setup_mail_delegation))
                                 CopyValue(stringResource(Res.string.setup_mail_client_id, sa.clientId), sa.clientId)
@@ -479,14 +477,12 @@ private fun StepControls(
                 }
                 if (info.serverDeployed || info.mailTestOk) {
                     if (account.isNotBlank()) Text(stringResource(Res.string.setup_mail_test_to, account), style = MaterialTheme.typography.bodySmall)
-                    Button(onClick = { automation.sendTestMail() }, enabled = !busy && account.isNotBlank()) {
-                        Text(stringResource(Res.string.setup_mail_test))
-                    }
+                    AdminDialogButton(text = stringResource(Res.string.setup_mail_test), onClick = { automation.sendTestMail() }, enabled = !busy && account.isNotBlank())
                 }
             }
             SetupStepId.GOOGLE -> {
                 PortalGoogleGuide(projectId, siteUrl)
-                Button(onClick = { automation.confirm(step) }) { Text(stringResource(Res.string.setup_btn_done)) }
+                AdminDialogButton(text = stringResource(Res.string.setup_btn_done), onClick = { automation.confirm(step) })
             }
             SetupStepId.BACKUPS -> {
                 BillingOffer(step, automation, projectId, retryInputs, retryEnabled, open)
@@ -520,22 +516,18 @@ private fun BillingOffer(
     val canRun = retryEnabled[step] ?: true
     val input = { retryInputs[step]?.invoke() ?: StepInput() }
     val account = billing.accounts.singleOrNull()
-    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
+    Surface(shape = AdminShapes.tile, color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (account != null) {
                 Text(stringResource(Res.string.setup_billing_offer, account.displayName.ifBlank { account.name }))
-                Button(onClick = { automation.confirmBilling(step, account.name, input()) }, enabled = canRun && !anyBusy) {
-                    Text(stringResource(Res.string.setup_billing_link))
-                }
+                AdminDialogButton(text = stringResource(Res.string.setup_billing_link), onClick = { automation.confirmBilling(step, account.name, input()) }, enabled = canRun && !anyBusy)
             } else {
                 Text(stringResource(Res.string.setup_err_billing_required_title), fontWeight = FontWeight.SemiBold)
                 Text(stringResource(Res.string.setup_err_billing_required_cause))
                 Text(stringResource(Res.string.setup_err_billing_required_steps))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { open(SetupLinks.blaze(projectId)) }) { Text(stringResource(Res.string.setup_err_open_page)) }
-                    Button(onClick = { automation.run(step, input()) }, enabled = canRun && !anyBusy) {
-                        Text(stringResource(Res.string.setup_err_retry))
-                    }
+                    AdminDialogButton(text = stringResource(Res.string.setup_err_open_page), onClick = { open(SetupLinks.blaze(projectId)) }, kind = AdminButtonKind.Secondary)
+                    AdminDialogButton(text = stringResource(Res.string.setup_err_retry), onClick = { automation.run(step, input()) }, enabled = canRun && !anyBusy)
                 }
             }
             if (!canRun && step == SetupStepId.SERVER) {
@@ -553,10 +545,10 @@ private fun CopyValue(text: String, value: String) {
     var copied by remember(value) { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(text, modifier = Modifier.weight(1f))
-        OutlinedButton(onClick = {
+        AdminDialogButton(text = stringResource(if (copied) Res.string.portal_password_copied else Res.string.portal_password_copy), onClick = {
             clipboard.setText(AnnotatedString(value))
             copied = true
-        }) { Text(stringResource(if (copied) Res.string.portal_password_copied else Res.string.portal_password_copy)) }
+        }, kind = AdminButtonKind.Secondary)
     }
 }
 
@@ -572,7 +564,7 @@ private fun Picker(label: String, options: List<String>, selected: String, onSel
                 readOnly = true,
                 label = { Text(label) },
                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
-                modifier = Modifier.menuAnchor().fillMaxWidth(),
+                modifier = Modifier.menuAnchor().fillMaxWidth(), colors = adminTextFieldColors(), shape = AdminShapes.row,
             )
             AdminDropdownTapArea(expanded = expanded) { expanded = !expanded }
         }

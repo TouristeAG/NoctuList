@@ -16,7 +16,9 @@ import com.eventmanager.app.ui.components.admin.AdminTone
 import com.eventmanager.app.ui.components.admin.AdminToneIcon
 import com.eventmanager.app.ui.components.admin.adminBorderColor
 import com.eventmanager.app.ui.components.admin.isDarkScheme
-import com.eventmanager.app.ui.screens.catalog.CatalogSegmented
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -59,6 +61,7 @@ import org.jetbrains.compose.resources.stringResource
  * The Firebase setup page: an Automatic tab (desktop only) where the app runs each step, and a
  * Manual tab with the same steps written out. Replaces the old Firebase guide everywhere.
  */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun FirebaseSetupAssistant(onDismiss: () -> Unit, projectId: String = "") {
     val platform = LocalPlatformContext.current
@@ -112,16 +115,27 @@ fun FirebaseSetupAssistant(onDismiss: () -> Unit, projectId: String = "") {
                     LinearProgressIndicator(
                         progress = { fraction },
                         modifier = Modifier.fillMaxWidth().height(6.dp).clip(AdminShapes.pill),
+                        trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                        drawStopIndicator = {},
                     )
-                    CatalogSegmented(
-                        options = listOf(
-                            0 to stringResource(Res.string.setup_tab_automatic),
-                            1 to stringResource(Res.string.setup_tab_manual),
-                        ),
-                        selected = tab,
-                        onSelect = { tab = it },
-                        modifier = Modifier.widthIn(max = 360.dp),
+                    // The same two-part switch as everywhere else in the app.
+                    val tabs = listOf(
+                        stringResource(Res.string.setup_tab_automatic),
+                        stringResource(Res.string.setup_tab_manual),
                     )
+                    SingleChoiceSegmentedButtonRow(Modifier.widthIn(max = 360.dp).fillMaxWidth()) {
+                        tabs.forEachIndexed { index, label ->
+                            SegmentedButton(
+                                selected = tab == index,
+                                onClick = { tab = index },
+                                shape = SegmentedButtonDefaults.itemShape(index, tabs.size),
+                                icon = {},
+                                modifier = Modifier.height(40.dp),
+                            ) {
+                                Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                            }
+                        }
+                    }
                 }
                 if (tab == 0 && automation.available) {
                     AutomaticTab(

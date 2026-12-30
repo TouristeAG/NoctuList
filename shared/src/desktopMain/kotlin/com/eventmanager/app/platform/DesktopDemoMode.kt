@@ -2,6 +2,9 @@ package com.eventmanager.app.platform
 
 import com.eventmanager.app.data.demo.DemoDataSeeder
 import com.eventmanager.app.data.demo.DemoMode
+import com.eventmanager.app.data.remote.BackendType
+import com.eventmanager.app.data.remote.FirebaseConfiguredOrg
+import com.eventmanager.app.data.remote.FirebaseConfiguredOrgCodec
 import com.eventmanager.app.data.sync.SettingsManager
 import java.io.File
 import java.util.prefs.Preferences
@@ -49,13 +52,41 @@ object DesktopDemoMode {
 
     /**
      * Called at startup in demo mode, before any screen: turns off every remote backend and,
-     * the first time, fills the demo database and skips the setup.
+     * the first time, fills the demo database and skips the setup. The demo runs as a Firebase
+     * organisation (the offline demo backend answers for it, nothing is sent) with every space
+     * turned on, so all of the app can be tried.
      */
     fun prepare(platformContext: PlatformContext, settings: SettingsManager) {
         DemoMode.active = true
+        settings.setBackendType(BackendType.FIREBASE)
+        if (settings.getFirebaseOrgId().isBlank()) {
+            settings.setFirebaseConfiguredOrgs(
+                listOf(
+                    FirebaseConfiguredOrg(
+                        orgId = DEMO_ORG_ID,
+                        colorArgb = FirebaseConfiguredOrgCodec.defaultColorForIndex(0),
+                        displayName = DEMO_ORG_NAME,
+                        localOnly = true,
+                    ),
+                ),
+            )
+            settings.setFirebaseOrgId(DEMO_ORG_ID)
+        }
+        val defaultsMarker = File(dataDir, "demo-defaults-v1")
+        if (!defaultsMarker.isFile) {
+            settings.setTicketingSpaceEnabled(true)
+            settings.setPosSpaceEnabled(true)
+            settings.setCloakroomSpaceEnabled(true)
+            settings.setPhotoBoothSpaceEnabled(true)
+            settings.setOnboardingSpaceEnabled(true)
+            runCatching { dataDir.mkdirs(); defaultsMarker.writeText("1\n") }
+        }
         if (!settings.isSetupWizardCompleted()) {
             runBlocking { DemoDataSeeder.seed(createDatabase(platformContext)) }
             settings.setSetupWizardCompleted(true)
         }
     }
+
+    private const val DEMO_ORG_ID = "collectif-hibou-demo"
+    private const val DEMO_ORG_NAME = "Collectif Hibou"
 }
