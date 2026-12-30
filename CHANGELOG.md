@@ -4,6 +4,26 @@ All notable changes to NoctuList are documented here. Version numbers follow [Se
 
 ---
 
+## 4.0.2 — 2026-12-30
+
+Optional update: minSupportedVersionCode stays 56. No Firestore rules, Functions or site change.
+
+### Added
+
+- **Setup wizard redesign.** Welcome with a language grid, Appearance with the existing theme cubes, one Google Sheets page with step-by-step guides, square join camera with QR image import and paste, sign-in page with the organisation row, first-sync and All set pages. The Firebase setup assistant uses the admin kit.
+- **Desktop demo mode.** A local-only Firebase-style organisation with made-up data and every space on; own data folder and settings, nothing is sent.
+
+### Changed
+
+- POS: larger emojis on item tiles, in item settings and in the emoji picker.
+
+### Fixes
+
+- Windows: settings reads no longer enumerate the registry node (froze the window for tens of seconds at startup and when opening a space); the Firebase sync status is built off the UI thread, at most once every 250 ms.
+- Setup stays on the language step after a language change.
+
+---
+
 ## 4.0.1 — 2026-12-29
 
 Optional security update: minSupportedVersionCode stays 56. Firestore rules go to version 30 and the Functions get a project-wide mail cap; both are already published on both projects. Older versions keep working except for creating an organization.

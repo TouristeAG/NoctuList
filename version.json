@@ -1,17 +1,40 @@
 {
-  "latestVersionCode": 60,
-  "latestVersionName": "4.0.1",
+  "latestVersionCode": 61,
+  "latestVersionName": "4.0.2",
   "minSupportedVersionCode": "56",
-  "changelogShort": "Corrections de bugs et correctifs de sécurité.",
-  "downloadUrl": "https://github.com/TouristeAG/NoctuList/releases/download/4.0.1/app-release-4.0.1.apk",
-  "desktopDownloadUrlDmgArm64": "https://github.com/TouristeAG/NoctuList/releases/download/4.0.1/NoctuList-4.0.1-arm64.dmg",
-  "desktopDownloadUrlDmgX86": "https://github.com/TouristeAG/NoctuList/releases/download/4.0.1/NoctuList-4.0.1-x86_64.dmg",
-  "desktopDownloadUrlMsi": "https://github.com/TouristeAG/NoctuList/releases/download/4.0.1/NoctuList-4.0.1.msi",
-  "desktopDownloadUrlExe": "https://github.com/TouristeAG/NoctuList/releases/download/4.0.1/NoctuList-4.0.1.exe",
-  "desktopDownloadUrlDeb": "https://github.com/TouristeAG/NoctuList/releases/download/4.0.1/NoctuList-4.0.1.deb",
-  "desktopDownloadUrlAppImage": "https://github.com/TouristeAG/NoctuList/releases/download/4.0.1/NoctuList-4.0.1.AppImage",
+  "changelogShort": "Nouvel assistant de configuration, mode démo sur ordinateur et correction des blocages sous Windows.",
+  "downloadUrl": "https://github.com/TouristeAG/NoctuList/releases/download/4.0.2/app-release-4.0.2.apk",
+  "desktopDownloadUrlDmgArm64": "https://github.com/TouristeAG/NoctuList/releases/download/4.0.2/NoctuList-4.0.2-arm64.dmg",
+  "desktopDownloadUrlDmgX86": "https://github.com/TouristeAG/NoctuList/releases/download/4.0.2/NoctuList-4.0.2-x86_64.dmg",
+  "desktopDownloadUrlMsi": "https://github.com/TouristeAG/NoctuList/releases/download/4.0.2/NoctuList-4.0.2.msi",
+  "desktopDownloadUrlExe": "https://github.com/TouristeAG/NoctuList/releases/download/4.0.2/NoctuList-4.0.2.exe",
+  "desktopDownloadUrlDeb": "https://github.com/TouristeAG/NoctuList/releases/download/4.0.2/NoctuList-4.0.2.deb",
+  "desktopDownloadUrlAppImage": "https://github.com/TouristeAG/NoctuList/releases/download/4.0.2/NoctuList-4.0.2.AppImage",
   "storeUrl": "https://play.google.com/store/apps/details?id=com.eventmanager.app",
   "changelogVersions": [
+    {
+      "versionCode": 61,
+      "versionName": "4.0.2",
+      "mandatory": false,
+      "items": [
+        {
+          "title": "Configuration",
+          "text": "L'assistant de configuration est refait dans le style de l'app, avec un guide pas à pas pour Google Sheets et la caméra intégrée pour rejoindre une organisation."
+        },
+        {
+          "title": "Mode démo",
+          "text": "Sur ordinateur, on peut essayer l'app avec des données fictives avant de la configurer. Rien n'est envoyé."
+        },
+        {
+          "title": "Caisse",
+          "text": "Emojis plus grands sur les articles, dans leurs réglages et dans le choix d'emoji."
+        },
+        {
+          "title": "Windows",
+          "text": "L'app ne se bloque plus au démarrage ni à l'ouverture d'un espace."
+        }
+      ]
+    },
     {
       "versionCode": 60,
       "versionName": "4.0.1",
@@ -396,7 +419,5 @@
         }
       ]
     }
-  ],
-  "signedPayload": "eyJ2ZXJzaW9uQ29kZSI6NjAsImZpbGVzIjp7Ik5vY3R1TGlzdC00LjAuMS1hcm02NC5kbWciOiI0NWQxODk5YzUyMGQyMWVmOWJkMjA0MGQ0OWRlOWM5YWEwOWZjNmRjODU2NmM5MmMxYzQ5YzIzZjA4ZDZmMTNkIiwiTm9jdHVMaXN0LTQuMC4xLXg4Nl82NC5kbWciOiIwM2NkOGRhYzY4OTU0MjMwMzM1YzBlNWZlYWE5MDBlMjVhNTVhZjllN2Q2OGNlMzBhZThlMzczMDkyMDUyODYwIiwiTm9jdHVMaXN0LTQuMC4xLkFwcEltYWdlIjoiNGQ1MGFjNjMxN2EyY2UxNDUwZjM4MzNhODQ2OTFiNDJjMTViM2U3NTI2YmM0NWM0ZGFmOTUxMGJiNWI4OTA0MCIsIk5vY3R1TGlzdC00LjAuMS5kZWIiOiIyNjM1NGMyOTkzNzkxM2I2NzFjNDAwYmJiYjRhNGZiM2FjYjk3MzJiM2Y4ODJhMjRhNzg3ODY3OTM5ZmE4YWQ4IiwiTm9jdHVMaXN0LTQuMC4xLmV4ZSI6IjMzYmU4MDVlYTA0ZTY5YjVjODZkZTk2ODFkYTNkYTVkN2M0NTFhYzc4NWNmNWZkZmRjMzQyNDNhM2JmNmY5YzQiLCJOb2N0dUxpc3QtNC4wLjEubXNpIjoiODk1NTVhNDczYjU2MThkNjU0NWYwN2EyNzZmZjZiMDZjN2Q1ZjgyZDFjNjAwOTY2Njc3NTU2NjMyMzhkMDY3ZCJ9fQ==",
-  "signature": "rlFfb01HK4ChBaGWcOFeLTxrMPi7ZGpHeHebjopzS9ws9ZLCfSKq4//q0Q1/gwDuC3NRUulqBG1gNw9GmEXaBg=="
+  ]
 }
